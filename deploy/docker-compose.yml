@@ -1,0 +1,38 @@
+services:
+  caddy:
+    image: caddy:latest
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - n8n
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - N8N_HOST=asistente-tecnicos.duckdns.org
+      - N8N_PROTOCOL=https
+      - N8N_PORT=5678
+      - WEBHOOK_URL=https://asistente-tecnicos.duckdns.org/
+      - N8N_EDITOR_BASE_URL=https://asistente-tecnicos.duckdns.org/
+      - N8N_PROXY_HOPS=1
+      - GENERIC_TIMEZONE=America/Montevideo
+      - NODE_ENV=production
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+    expose:
+      - "5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:
+  caddy_data:
+  caddy_config:
