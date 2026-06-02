@@ -28,6 +28,8 @@ services:
       - GENERIC_TIMEZONE=America/Montevideo
       - NODE_ENV=production
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # Permite require('crypto') en Code nodes (validación de firma de Meta, security #1)
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
     expose:
       - "5678"
     volumes:
