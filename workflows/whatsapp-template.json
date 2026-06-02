@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-06-01T06:02:07.547Z",
-  "createdAt": "2026-05-31T21:49:56.688Z",
-  "id": "F3rWYzMnNV43vWf0",
+  "updatedAt": "2026-06-01T22:26:19.426Z",
+  "createdAt": "2026-06-01T21:44:11.178Z",
+  "id": "dYhk1bGHFcMMY13Y",
   "name": "WhatsApp Template (Fase 1.1 - sin DB)",
   "description": null,
   "active": true,
@@ -14,13 +14,13 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "wh-main",
+      "id": "94498f07-24f4-48eb-8723-8dbd784bc269",
       "name": "Webhook WhatsApp",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -48,
-        -1424
+        -480,
+        -208
       ],
       "webhookId": "whatsapp-main"
     },
@@ -45,7 +45,7 @@
             },
             {
               "id": "c2",
-              "leftValue": "{{ $json.query['hub.verify_token'] }}",
+              "leftValue": "={{ $json.query['hub.verify_token'] }}",
               "rightValue": "=ASSISTENTE_TECNICOS_INDEPENDIENT_2026",
               "operator": {
                 "type": "string",
@@ -57,13 +57,13 @@
         },
         "options": {}
       },
-      "id": "if-verify",
+      "id": "71014209-49a9-4450-a75a-548d621a5800",
       "name": "Es verificacion Meta?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        144,
-        -1424
+        -288,
+        -208
       ],
       "alwaysOutputData": false
     },
@@ -73,13 +73,13 @@
         "responseBody": "={{ $json.query['hub.challenge'] }}",
         "options": {}
       },
-      "id": "respond-challenge",
+      "id": "d5a1ef7a-8fe5-45b9-933a-726842a1f8c8",
       "name": "Devolver challenge",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
       "position": [
-        272,
-        -1568
+        -160,
+        -352
       ]
     },
     {
@@ -88,26 +88,26 @@
         "responseBody": "EVENT_RECEIVED",
         "options": {}
       },
-      "id": "respond-event",
+      "id": "5d7bb3a3-1dcb-4152-9707-8fbdc9d639d3",
       "name": "Confirmar a Meta",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1,
       "position": [
-        288,
-        -1264
+        -144,
+        -48
       ]
     },
     {
       "parameters": {
         "jsCode": "const body = $input.first().json.body || $input.first().json;\n\nconst value = body.entry?.[0]?.changes?.[0]?.value;\nconst message = value?.messages?.[0];\n\n// Sin mensaje (webhooks de estado entregado/leído, etc.) → cortar flujo\nif (!message) {\n  return [];\n}\n\n// Detectar texto venga como venga (no confiamos solo en message.type)\nlet text = \"\";\nif (message.text?.body) {\n  text = message.text.body;                                 // texto normal\n} else if (message.button?.text) {\n  text = message.button.text;                               // respuesta de botón\n} else if (message.interactive?.button_reply?.title) {\n  text = message.interactive.button_reply.title;            // botón interactivo\n} else if (message.interactive?.list_reply?.title) {\n  text = message.interactive.list_reply.title;              // lista interactiva\n}\n\nconst tipo = message.type || \"desconocido\";\n\n// Si de verdad no hay texto (audio, imagen, sticker, ubicación...) pedir que escriban\nif (!text) {\n  text = `[El cliente envió un mensaje de tipo \"${tipo}\", que no puedo leer. Pedile amablemente que escriba su consulta por texto.]`;\n}\n\nreturn [{\n  json: {\n    tipo: \"mensaje\",\n    from: message.from,\n    text: text,\n    tipo_mensaje: tipo,\n    timestamp: message.timestamp,\n    whatsapp_number_id: value.metadata.phone_number_id\n  }\n}];"
       },
-      "id": "code-extract",
+      "id": "90eb32d2-ad84-431a-93cc-6b57ac982032",
       "name": "Extraer mensaje",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        464,
-        -1248
+        32,
+        -32
       ]
     },
     {
@@ -128,13 +128,13 @@
         "jsonBody": "={{\n  {\n    messaging_product: \"whatsapp\",\n    to: $('Extraer mensaje').item.json.from,\n    type: \"text\",\n    text: { body: $('Parsear LLM').item.json.respuesta }\n  }\n}}",
         "options": {}
       },
-      "id": "http-send",
+      "id": "fc0a0d70-e97a-4ae4-a03c-c51e29fe3162",
       "name": "WhatsApp send echo",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1952,
-        -1072
+        1440,
+        112
       ]
     },
     {
@@ -146,21 +146,21 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        624,
-        -1248
+        192,
+        -32
       ],
-      "id": "184574c6-8443-41b6-94a3-5d15e02b7752",
+      "id": "a3b8d7a1-3606-490f-a3a0-39cb696226b7",
       "name": "Buscar cliente",
       "alwaysOutputData": true,
-      "credentials": {
-        "postgres": {
-          "id": "CsOKvinMQMD6Gq4t",
-          "name": "tecnicos-bot-postgress"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      }
     },
     {
       "parameters": {
@@ -171,20 +171,20 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        768,
-        -1264
+        336,
+        -48
       ],
-      "id": "7f5f81a2-2732-4d51-9729-3e513fce4397",
+      "id": "cb024b21-52d5-42cf-a317-1d2823e7396e",
       "name": "Leer/crear conversación",
-      "credentials": {
-        "postgres": {
-          "id": "CsOKvinMQMD6Gq4t",
-          "name": "tecnicos-bot-postgress"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      }
     },
     {
       "parameters": {
@@ -209,10 +209,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1248,
-        -1232
+        784,
+        -32
       ],
-      "id": "a81e3532-a40d-4043-9f28-b2609c58a52c",
+      "id": "9bc16314-ba27-4f67-bd92-885e11863138",
       "name": "LLM responder",
       "retryOnFail": true,
       "maxTries": 3,
@@ -225,10 +225,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1392,
-        -1232
+        928,
+        -32
       ],
-      "id": "1cfc69b1-fbb8-4f79-b125-27e6ec7aed50",
+      "id": "63168c2d-b966-40a4-8aab-ee4fc8022a8d",
       "name": "Parsear LLM"
     },
     {
@@ -240,20 +240,20 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1536,
-        -1232
+        1072,
+        -32
       ],
-      "id": "51e44ab1-bfbe-4842-a722-f0942a6e235c",
+      "id": "6440d7b8-5dfc-404e-8f67-5acf77434877",
       "name": "Guardar datos",
-      "credentials": {
-        "postgres": {
-          "id": "CsOKvinMQMD6Gq4t",
-          "name": "tecnicos-bot-postgress"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      }
     },
     {
       "parameters": {
@@ -262,10 +262,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1088,
-        -1232
+        640,
+        -32
       ],
-      "id": "56667a29-965e-44fc-b4a2-7391396ba757",
+      "id": "a38504f0-f0f0-4ee8-8f5d-5c1afdfc7d98",
       "name": "Armar body LLM"
     },
     {
@@ -277,20 +277,20 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        928,
-        -1264
+        496,
+        -48
       ],
-      "id": "87642609-879d-49d1-b3ac-3b284a6e7038",
+      "id": "87f53db9-c0d3-4118-a740-749a1283027a",
       "name": "Leer catálogo",
-      "credentials": {
-        "postgres": {
-          "id": "CsOKvinMQMD6Gq4t",
-          "name": "tecnicos-bot-postgress"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      }
     },
     {
       "parameters": {
@@ -320,10 +320,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1744,
-        -1216
+        1232,
+        -16
       ],
-      "id": "dcf94fb2-d67f-4cae-9953-f777e9032206",
+      "id": "60b469d4-f9a2-4432-8f52-52f9b9b1bd0d",
       "name": "Lead completo"
     },
     {
@@ -347,10 +347,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2112,
-        -1280
+        1616,
+        -192
       ],
-      "id": "9a9e2683-fc0c-4d74-a034-8c4864b9ecdb",
+      "id": "8acfbf9f-95d1-401d-bf77-f2013a06ef41",
       "name": "Card cliente"
     },
     {
@@ -374,10 +374,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2272,
-        -1280
+        1840,
+        -64
       ],
-      "id": "b1e53693-7004-4aef-918b-ea1b4f82dce5",
+      "id": "1374abac-90b7-4ef7-abe9-5a07fc677fa4",
       "name": "Aviso Juan"
     },
     {
@@ -389,15 +389,15 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1936,
-        -1280
+        1424,
+        -64
       ],
-      "id": "36af2f48-9642-4d5a-a8ac-443aca33e202",
+      "id": "1b8524c3-0b51-4fc8-ac9f-86b76dd40411",
       "name": "Crear lead",
       "credentials": {
         "postgres": {
-          "id": "CsOKvinMQMD6Gq4t",
-          "name": "tecnicos-bot-postgress"
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
         }
       }
     },
@@ -410,20 +410,20 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2496,
-        -1296
+        2064,
+        -80
       ],
-      "id": "ee04c8c1-45d1-4690-8876-77a453944dbd",
+      "id": "179689d0-834f-47e4-ad7c-842771d89e65",
       "name": "Resetear conversación",
-      "credentials": {
-        "postgres": {
-          "id": "CsOKvinMQMD6Gq4t",
-          "name": "tecnicos-bot-postgress"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      }
     }
   ],
   "connections": {
@@ -505,11 +505,6 @@
             "index": 0
           }
         ]
-      ]
-    },
-    "WhatsApp send echo": {
-      "main": [
-        []
       ]
     },
     "LLM responder": {
@@ -628,32 +623,32 @@
     "templateCredsSetupCompleted": true
   },
   "pinData": {},
-  "versionId": "dbecbc5f-a896-4eae-9999-883aa07b634f",
-  "activeVersionId": "dbecbc5f-a896-4eae-9999-883aa07b634f",
-  "versionCounter": 274,
+  "versionId": "075a4036-8541-4da9-b195-ce4176513d1a",
+  "activeVersionId": "075a4036-8541-4da9-b195-ce4176513d1a",
+  "versionCounter": 16,
   "triggerCount": 1,
   "tags": [],
   "shared": [
     {
-      "updatedAt": "2026-05-31T21:49:56.691Z",
-      "createdAt": "2026-05-31T21:49:56.691Z",
+      "updatedAt": "2026-06-01T21:44:11.184Z",
+      "createdAt": "2026-06-01T21:44:11.184Z",
       "role": "workflow:owner",
-      "workflowId": "F3rWYzMnNV43vWf0",
-      "projectId": "j5cfBRZBOzkYvvNm",
+      "workflowId": "dYhk1bGHFcMMY13Y",
+      "projectId": "pnWCtG5PiLr781zO",
       "project": {
-        "updatedAt": "2026-05-31T21:28:40.852Z",
-        "createdAt": "2026-05-31T21:19:34.649Z",
-        "id": "j5cfBRZBOzkYvvNm",
-        "name": "MANUEL ALEJANDRO mact200590@gmail.com <mact200590@gmail.com>",
+        "updatedAt": "2026-06-01T21:24:15.347Z",
+        "createdAt": "2026-06-01T20:34:47.377Z",
+        "id": "pnWCtG5PiLr781zO",
+        "name": "MANUEL ALEJANDRO CABRIALES TOLEDO <mact200590@gmail.com>",
         "type": "personal",
         "icon": null,
         "description": null,
-        "creatorId": "6a1cf37b-560b-44cb-b154-d1cfd399db5f"
+        "creatorId": "1257a235-9361-4147-8ffb-910e44be4df7"
       }
     }
   ],
   "versionMetadata": {
-    "name": "Version 7c7b1acd21",
+    "name": "Version 075a403634",
     "description": ""
   }
 }
