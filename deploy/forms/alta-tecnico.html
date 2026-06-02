@@ -133,10 +133,9 @@
                 <span class="uic">📄</span>
                 <span class="utxt">
                   <b>¿Tenés tu lista de precios en PDF?</b>
-                  <span>Subila y la leemos por vos — no hace falta tipear nada.</span>
+                  <span>Subila y la leemos por vos — el texto aparece arriba para que lo revises.</span>
                 </span>
-                <span class="soon">Próximamente</span>
-                <input type="file" id="pdf" name="catalogo_pdf" accept=".pdf,image/*" />
+                <input type="file" id="pdf" name="catalogo_pdf" accept=".pdf" />
               </label>
               <div class="filename" id="filename"></div>
             </div>
@@ -181,20 +180,42 @@
     <footer>Los campos marcados con <span style="color:var(--accent)">*</span> son obligatorios.</footer>
   </div>
 
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>
-  // El webhook de n8n que recibe los datos (lo creamos en el próximo paso)
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+  }
+</script>
+<script>
   const WEBHOOK_URL = "https://n8n.tecnicosia.com/webhook/alta-tecnico";
   const form = document.getElementById("form");
   const btn = document.getElementById("submitBtn");
   const msg = document.getElementById("msg");
 
-  // PDF: por ahora solo muestra el nombre (todavía no se procesa)
+  // PDF: el navegador extrae el texto y lo pone en el cuadro de servicios
   const pdf = document.getElementById("pdf");
   const filename = document.getElementById("filename");
-  pdf?.addEventListener("change", () => {
-    if (pdf.files.length) {
-      filename.style.display = "block";
-      filename.textContent = "📎 " + pdf.files[0].name + " — lo vamos a procesar próximamente.";
+  const catalogoField = document.querySelector('[name="catalogo_texto"]');
+  pdf?.addEventListener("change", async () => {
+    if (!pdf.files.length) return;
+    const file = pdf.files[0];
+    filename.style.display = "block";
+    filename.textContent = "📄 Leyendo " + file.name + "…";
+    try {
+      const buf = await file.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+      let text = "";
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        const content = await page.getTextContent();
+        text += content.items.map((it) => it.str).join(" ") + "\n";
+      }
+      text = text.trim();
+      if (!text) throw new Error("sin texto");
+      catalogoField.value = (catalogoField.value.trim() ? catalogoField.value.trim() + "\n" : "") + text;
+      filename.textContent = "✅ Leímos tu PDF — revisá los servicios en el cuadro de arriba y editá si hace falta.";
+    } catch (e) {
+      filename.textContent = "⚠️ No pudimos leer el PDF (puede ser una imagen escaneada). Escribí los servicios a mano arriba.";
     }
   });
 
