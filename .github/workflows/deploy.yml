@@ -18,4 +18,4 @@ jobs:
             cd /opt/tecnicos-n8n
             git pull
             cd deploy
-            docker compose up -d
+            docker compose up -d --build

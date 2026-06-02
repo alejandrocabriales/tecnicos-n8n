@@ -1,0 +1,7 @@
+# Caddy + plugin rate-limit (security #2). Imagen custom buildeada en el deploy.
+# El plugin mholt/caddy-ratelimit agrega la directiva `rate_limit` al Caddyfile.
+FROM caddy:2-builder AS builder
+RUN xcaddy build --with github.com/mholt/caddy-ratelimit
+
+FROM caddy:2
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy
