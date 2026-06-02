@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Alta de técnico</title>
+<style>
+  :root{
+    --bg:#faf3ea; --card:#ffffff; --ink:#3a2e25; --muted:#8b7a6b;
+    --line:#ece1d4; --accent:#c2562f; --accent-2:#e08a4f; --accent-soft:#fbe9dd;
+    --radius:14px; --shadow:0 10px 30px rgba(140,90,50,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;padding:32px 16px 64px}
+  .wrap{max-width:760px;margin:0 auto}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);
+    color:var(--accent);font-weight:600;font-size:13px;padding:7px 14px;border-radius:999px}
+  header{text-align:center;margin-bottom:22px}
+  h1{font-size:38px;margin:14px 0 8px;letter-spacing:-.02em}
+  header p{color:var(--muted);max-width:440px;margin:0 auto}
+  .card{background:var(--card);border-radius:20px;box-shadow:var(--shadow);
+    overflow:hidden;border:1px solid var(--line)}
+  .card-top{height:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+  .card-body{padding:28px}
+  .section{margin-top:26px}
+  .section:first-of-type{margin-top:8px}
+  .section-title{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;margin-bottom:14px}
+  .section-title .ic{width:30px;height:30px;border-radius:9px;background:var(--accent-soft);
+    color:var(--accent);display:grid;place-items:center;font-size:15px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .field{display:flex;flex-direction:column;margin-bottom:14px}
+  .field.full{grid-column:1 / -1}
+  label{font-weight:600;font-size:14px;margin-bottom:7px}
+  label .opt{color:var(--muted);font-weight:500;font-size:12px;margin-left:6px}
+  label .req{color:var(--accent)}
+  input,textarea{font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--line);
+    border-radius:var(--radius);padding:13px 14px;width:100%;transition:border-color .15s,box-shadow .15s}
+  input::placeholder,textarea::placeholder{color:#bdae9e}
+  input:focus,textarea:focus{outline:none;border-color:var(--accent-2);
+    box-shadow:0 0 0 3px rgba(224,138,79,.18)}
+  textarea{resize:vertical;min-height:90px}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:6px}
+  .orsep{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12.5px;margin:14px 0}
+  .orsep::before,.orsep::after{content:"";height:1px;background:var(--line);flex:1}
+  .upload{border:2px dashed var(--line);border-radius:var(--radius);padding:16px;display:flex;
+    align-items:center;gap:14px;cursor:pointer;background:#fdfaf6;transition:border-color .15s,background .15s}
+  .upload:hover{border-color:var(--accent-2);background:#fbf3ea}
+  .upload .uic{width:42px;height:42px;border-radius:11px;background:var(--accent-soft);color:var(--accent);
+    display:grid;place-items:center;font-size:20px;flex:none}
+  .upload .utxt b{display:block;font-size:14px}
+  .upload .utxt span{color:var(--muted);font-size:12.5px}
+  .upload .soon{margin-left:auto;background:var(--accent-soft);color:var(--accent);font-size:11px;
+    font-weight:700;padding:4px 9px;border-radius:999px;flex:none}
+  .upload input{display:none}
+  .filename{color:var(--accent);font-weight:600;font-size:13px;margin-top:8px;display:none}
+  .divider{height:1px;background:var(--line);margin:24px 0}
+  .actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:8px}
+  .btn{font:inherit;font-weight:700;border-radius:var(--radius);padding:14px 22px;cursor:pointer;border:none}
+  .btn-primary{background:var(--accent);color:#fff;display:inline-flex;align-items:center;gap:8px}
+  .btn-primary:hover{background:#a8471f}
+  .btn-primary:disabled{opacity:.6;cursor:not-allowed}
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:18px}
+  .msg{margin-top:16px;padding:14px 16px;border-radius:var(--radius);font-weight:600;display:none}
+  .msg.ok{display:block;background:#e8f5ec;color:#1f7a43;border:1px solid #bfe3cc}
+  .msg.err{display:block;background:#fdecea;color:#b3261e;border:1px solid #f5c6c2}
+  @media(max-width:620px){
+    body{padding:20px 12px 48px}
+    h1{font-size:30px}
+    .card-body{padding:20px}
+    .grid{grid-template-columns:1fr}
+    .actions{flex-direction:column;align-items:stretch}
+    .btn{width:100%;justify-content:center}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="pill">🔧 Catálogo de técnicos</span>
+      <h1>Alta de técnico</h1>
+      <p>Cargá los datos del técnico y sus servicios. El sistema arma el catálogo solo.</p>
+    </header>
+
+    <div class="card">
+      <div class="card-top"></div>
+      <div class="card-body">
+        <form id="form">
+          <div class="section">
+            <div class="section-title"><span class="ic">👤</span> Datos del técnico</div>
+            <div class="field full">
+              <label>Nombre del técnico <span class="req">*</span></label>
+              <input name="nombre" required placeholder="Ej: Carlos Pérez" />
+            </div>
+            <div class="grid">
+              <div class="field">
+                <label>Nombre del negocio <span class="opt">opcional</span></label>
+                <input name="negocio" placeholder="Ej: Plomería del Sur" />
+              </div>
+              <div class="field">
+                <label>Oficio</label>
+                <input name="oficio" placeholder="Plomero, sanitarista, gasista…" />
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section">
+            <div class="section-title"><span class="ic">📍</span> Servicio y zona</div>
+            <div class="grid">
+              <div class="field">
+                <label>Zona</label>
+                <input name="zona" placeholder="Ej: Pocitos, Montevideo" />
+              </div>
+              <div class="field">
+                <label>Horario</label>
+                <input name="horario" placeholder="Ej: Lun a Sáb, 8 a 18 h" />
+              </div>
+            </div>
+            <div class="field full">
+              <label>Servicios y precios <span class="req">*</span></label>
+              <textarea name="catalogo_texto" required placeholder="Escribilo libre, como se lo dirías a un cliente. Ej: Destapaciones 1500 a 2800. Cambio de canilla 800. Instalo termotanques (matriculado) 3500. Visita 400, gratis si me contratan."></textarea>
+              <div class="hint">No te preocupes por el formato — el sistema ordena los precios solo. ✨</div>
+              <div class="orsep">o</div>
+              <label class="upload" for="pdf">
+                <span class="uic">📄</span>
+                <span class="utxt">
+                  <b>¿Tenés tu lista de precios en PDF?</b>
+                  <span>Subila y la leemos por vos — no hace falta tipear nada.</span>
+                </span>
+                <span class="soon">Próximamente</span>
+                <input type="file" id="pdf" name="catalogo_pdf" accept=".pdf,image/*" />
+              </label>
+              <div class="filename" id="filename"></div>
+            </div>
+            <div class="field full">
+              <label>Estilo y diferenciadores <span class="opt">opcional</span></label>
+              <textarea name="instrucciones_extra" placeholder="Ej: atiende 24 h, matriculado, presupuesto sin cargo…"></textarea>
+              <div class="hint">Contanos qué lo hace distinto. Ayuda a destacarlo con los clientes.</div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section">
+            <div class="section-title"><span class="ic">📞</span> Contacto</div>
+            <div class="grid">
+              <div class="field">
+                <label>Teléfono para avisos</label>
+                <input name="telefono" placeholder="099 123 456" />
+              </div>
+              <div class="field">
+                <label>ID de WhatsApp <span class="opt">opcional</span></label>
+                <input name="whatsapp_number_id" placeholder="Dejar vacío si todavía no está conectado" />
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submitBtn">→ Crear ficha del técnico</button>
+          </div>
+          <div class="msg" id="msg"></div>
+        </form>
+      </div>
+    </div>
+    <footer>Los campos marcados con <span style="color:var(--accent)">*</span> son obligatorios.</footer>
+  </div>
+
+<script>
+  // El webhook de n8n que recibe los datos (lo creamos en el próximo paso)
+  const WEBHOOK_URL = "https://n8n.tecnicosia.com/webhook/alta-tecnico";
+  const form = document.getElementById("form");
+  const btn = document.getElementById("submitBtn");
+  const msg = document.getElementById("msg");
+
+  // PDF: por ahora solo muestra el nombre (todavía no se procesa)
+  const pdf = document.getElementById("pdf");
+  const filename = document.getElementById("filename");
+  pdf?.addEventListener("change", () => {
+    if (pdf.files.length) {
+      filename.style.display = "block";
+      filename.textContent = "📎 " + pdf.files[0].name + " — lo vamos a procesar próximamente.";
+    }
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    msg.className = "msg";
+    btn.disabled = true; btn.textContent = "Creando…";
+    const data = Object.fromEntries(new FormData(form).entries());
+    try {
+      const r = await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const res = await r.json().catch(() => ({}));
+      msg.className = "msg ok";
+      msg.textContent = "✅ " + (res.mensaje || ("Técnico " + (data.nombre || "") + " creado correctamente."));
+      form.reset();
+    } catch (err) {
+      msg.className = "msg err";
+      msg.textContent = "❌ Hubo un problema al crear el técnico. Probá de nuevo en un momento.";
+    } finally {
+      btn.disabled = false; btn.textContent = "→ Crear ficha del técnico";
+    }
+  });
+</script>
+</body>
+</html>

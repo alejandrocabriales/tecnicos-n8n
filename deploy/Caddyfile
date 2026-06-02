@@ -1,3 +1,10 @@
 n8n.tecnicosia.com {
-    reverse_proxy n8n:5678
+    handle /alta* {
+        root * /srv/forms
+        rewrite * /alta-tecnico.html
+        file_server
+    }
+    handle {
+        reverse_proxy n8n:5678
+    }
 }
