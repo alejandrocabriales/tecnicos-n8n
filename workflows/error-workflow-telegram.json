@@ -1,0 +1,48 @@
+{
+  "name": "Error Workflow - alerta Telegram",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Datos que entrega el Error Trigger de n8n cuando un workflow falla.\nconst e = $json.execution || {};\nconst wf = $json.workflow || {};\nconst err = e.error || {};\n\nlet detalle = err.message;\nif (!detalle) {\n  try { detalle = JSON.stringify(err).slice(0, 400); } catch (_) { detalle = String(err); }\n}\n\nconst hora = new Date().toLocaleString('es-UY', { timeZone: 'America/Montevideo' });\n\nconst texto = [\n  '\\uD83D\\uDEA8 Fall\\u00f3 un workflow en producci\\u00f3n',\n  '',\n  'Workflow: ' + (wf.name || '?'),\n  'Nodo: ' + (e.lastNodeExecuted || '?'),\n  'Error: ' + (detalle || '?'),\n  e.url ? ('Ejecuci\\u00f3n: ' + e.url) : '',\n  'Hora: ' + hora\n].filter(Boolean).join('\\n');\n\nreturn [{ json: { texto } }];"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Armar mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { chat_id: $env.TELEGRAM_CHAT_ID, text: $json.texto } }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Enviar Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [[{ "node": "Armar mensaje", "type": "main", "index": 0 }]]
+    },
+    "Armar mensaje": {
+      "main": [[{ "node": "Enviar Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}
