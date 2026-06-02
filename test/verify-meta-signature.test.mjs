@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { expectedSignature, verifyMetaSignature } from '../security/verify-meta-signature.mjs';
 
-const SECRET = process.env.VERIFY_TOKEN;
+// Secreto de PRUEBA: solo para verificar el algoritmo HMAC. Usa la env si está,
+// si no cae a una constante (en CI no existe VERIFY_TOKEN → no debe romper).
+const SECRET = process.env.VERIFY_TOKEN || 'app-secret-de-prueba';
 const RAW = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: '598', text: { body: 'hola' } }] } }] }] });
 
 // Firma "real" que mandaría Meta para ese body + secret.
