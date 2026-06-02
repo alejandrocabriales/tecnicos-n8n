@@ -1,0 +1,218 @@
+{
+  "updatedAt": "2026-06-02T14:37:53.108Z",
+  "createdAt": "2026-06-02T00:18:13.289Z",
+  "id": "0E3Stp9QEAHWrHSg",
+  "name": "Onboarding webhook - alta tecnico",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alta-tecnico",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "fd70fe2a-df6c-4b62-b788-04fb6932e5d3",
+      "name": "Alta tecnico webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        16
+      ],
+      "webhookId": "5e7d63fe-c64e-4a8f-9918-0d24fc18b210"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sys = \"Sos un asistente que ESTRUCTURA el catalogo de servicios de un tecnico a partir de lo que escribe en lenguaje natural. Devolves SOLO un objeto JSON con la clave servicios = array. Cada item: contenido (nombre del servicio), categoria (diagnostico/destapacion/reparacion/instalacion/urgencia/certificacion/otro), precio_min (numero), precio_max (numero, igual a min si es precio unico), requiere_matriculado (booleano: true para calefon a gas, tanques, bombas, saneamiento), nota (string corta o vacio). Si da un rango usa min y max; si da un solo precio min=max. NO inventes servicios. Interpreta montos informales.\";\nconst catalogo = $json.body.catalogo_texto;\nreturn [{ json: { model:'openai/gpt-4o-mini', response_format:{type:'json_object'}, messages:[{role:'system',content:sys},{role:'user',content:catalogo}] }}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        16
+      ],
+      "id": "798ce1c1-72b4-4768-bc29-8f8614206cad",
+      "name": "Armar body estructurador"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        528,
+        16
+      ],
+      "id": "7b5893ae-3f4b-4579-9838-7e51e9cb1376",
+      "name": "Estructurar catalogo",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst f = $('Alta tecnico webhook').first().json.body;\nconst parsed = JSON.parse($('Estructurar catalogo').first().json.choices[0].message.content);\nconst servicios = parsed.servicios || [];\nconst q = (s) => \"'\" + String(s ?? \"\").replace(/'/g, \"''\") + \"'\";\nconst wid = (f.whatsapp_number_id && String(f.whatsapp_number_id).trim()) ? f.whatsapp_number_id : ('PENDIENTE-' + Date.now());\nconst clienteInsert = \"INSERT INTO clientes (nombre,negocio,telefono,whatsapp_number_id,oficio,zona,horario,instrucciones_extra,activo) VALUES (\"\n + q(f.nombre)+\",\"+q(f.negocio)+\",\"+q(f.telefono)+\",\"+q(wid)+\",\"+q(f.oficio)+\",\"+q(f.zona)+\",\"+q(f.horario)+\",\"+q(f.instrucciones_extra)+\",true) RETURNING id\";\nlet sql;\nif (servicios.length === 0) { sql = clienteInsert + \";\"; }\nelse {\n  const valores = servicios.map(s => { const meta = JSON.stringify({categoria:s.categoria, precio_min:s.precio_min, precio_max:s.precio_max, requiere_matriculado:!!s.requiere_matriculado, nota:s.nota||\"\"}); return \"(\" + q(s.contenido) + \", \" + q(meta) + \"::jsonb)\"; }).join(\",\");\n  sql = \"WITH nuevo AS (\" + clienteInsert + \") INSERT INTO servicios (cliente_id,contenido,metadata) SELECT nuevo.id, v.contenido, v.metadata FROM nuevo, (VALUES \" + valores + \") AS v(contenido,metadata);\";\n}\nreturn [{ json: { sql, nombre: f.nombre, cantidad: servicios.length } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        16
+      ],
+      "id": "56606c9d-1792-4a85-93a2-593de892341e",
+      "name": "Armar SQL"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        16
+      ],
+      "id": "6ce81fa4-3b0d-4557-afa6-ae265a833bb0",
+      "name": "Crear cliente y catalogo",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"mensaje\": 'Tecnico ' + $('Armar SQL').first().json.nombre + ' creado con ' + $('Armar SQL').first().json.cantidad + ' servicios.' } }}",
+        "options": {}
+      },
+      "id": "c244ede4-cff7-4bb6-8fb5-45965780d985",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1184,
+        16
+      ]
+    }
+  ],
+  "connections": {
+    "Alta tecnico webhook": {
+      "main": [
+        [
+          {
+            "node": "Armar body estructurador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar body estructurador": {
+      "main": [
+        [
+          {
+            "node": "Estructurar catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estructurar catalogo": {
+      "main": [
+        [
+          {
+            "node": "Armar SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar SQL": {
+      "main": [
+        [
+          {
+            "node": "Crear cliente y catalogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear cliente y catalogo": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": {},
+  "versionId": "db5e65b5-a54b-47be-b5f7-a723439b9025",
+  "activeVersionId": "1e0bc67b-f8fc-497a-8f64-2b7f74251b6d",
+  "versionCounter": 2,
+  "triggerCount": 1,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-06-02T00:18:13.291Z",
+      "createdAt": "2026-06-02T00:18:13.291Z",
+      "role": "workflow:owner",
+      "workflowId": "0E3Stp9QEAHWrHSg",
+      "projectId": "pnWCtG5PiLr781zO",
+      "project": {
+        "updatedAt": "2026-06-01T21:24:15.347Z",
+        "createdAt": "2026-06-01T20:34:47.377Z",
+        "id": "pnWCtG5PiLr781zO",
+        "name": "MANUEL ALEJANDRO CABRIALES TOLEDO <mact200590@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "1257a235-9361-4147-8ffb-910e44be4df7"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

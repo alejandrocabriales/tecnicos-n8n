@@ -20,17 +20,19 @@ Una solicitud entrante de un Cliente final, ya con datos suficientes
 notifica al Cliente (técnico). Tabla `leads`.
 
 ### Conversación
-El hilo de WhatsApp entre un Cliente final y el asistente de un Cliente. Tiene un
-`estado` que avanza (inicio → nombre → problema → detalle → zona → confirmado).
-Tabla `conversaciones`.
+El hilo de WhatsApp entre un Cliente final y el asistente de un Cliente. El **LLM**
+maneja el avance de la conversación, no una máquina de estados en n8n; el campo
+`estado` quedó informativo (ADR 0001). Tabla `conversaciones`.
 
 ### Asistente
 El bot automático que responde por el Cliente (técnico) cuando está en obra.
-Un workflow de n8n por Cliente.
+Un solo workflow maestro **multi-tenant** de n8n atiende a todos los Clientes;
+identifica de quién es la conversación por el `whatsapp_number_id` (ADR 0003).
 
 ### Servicio
-Una entrada del catálogo de un Cliente (qué hace + precio). Se vectoriza para RAG.
-Tabla `servicios`.
+Una entrada del catálogo de un Cliente (qué hace + precio). Se **inyecta como texto**
+en el prompt del Asistente; no se vectoriza (sin RAG vectorial, ADR 0002).
+Tabla `servicios` (columna `embedding` queda NULL).
 
 ## Decisiones de lenguaje fijadas
 
