@@ -10,6 +10,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Tests de lógica (Code nodes del workflow)
+        run: node --test test/*.test.mjs
+
       - name: Validar que todos los JSON parseen
         run: |
           fail=0
