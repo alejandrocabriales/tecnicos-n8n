@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validar que todos los JSON parseen
+        run: |
+          fail=0
+          for f in $(find . -name "*.json" -not -path "./node_modules/*"); do
+            if ! node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" 2>/dev/null; then
+              echo "❌ JSON inválido: $f"; fail=1
+            fi
+          done
+          [ "$fail" = "0" ] && echo "✓ Todos los JSON son válidos"
+          exit $fail
+
+      - name: Verificar que el formulario apunta al webhook
+        run: |
+          grep -q "webhook/alta-tecnico" deploy/forms/alta-tecnico.html \
+            || { echo "❌ El formulario no apunta al webhook"; exit 1; }
+          echo "✓ Formulario OK"
+
+      - name: Verificar docker-compose de producción
+        run: |
+          grep -q "n8nio/n8n" deploy/docker-compose.yml \
+            || { echo "❌ docker-compose sin n8n"; exit 1; }
+          grep -q "image: caddy" deploy/docker-compose.yml \
+            || { echo "❌ docker-compose sin Caddy"; exit 1; }
+          echo "✓ docker-compose OK"
