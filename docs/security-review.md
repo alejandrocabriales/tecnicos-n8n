@@ -31,24 +31,45 @@ firma_esperada = "sha256=" + HMAC_SHA256(app_secret, raw_body_bytes).hex()
 válido = timingSafeEqual(header, firma_esperada)
 ```
 
-**Cómo cablearlo en n8n (requiere editar en el editor, NO importar a ciegas):**
-1. En el nodo `Webhook WhatsApp` → activar **Raw Body** (necesario: el HMAC es sobre
-   los bytes exactos, no sobre el JSON re-serializado).
-   ⚠️ Esto **cambia la forma del body** → revisar que `Extraer mensaje` siga leyendo
-   bien (hoy hace `$input.first().json.body || $input.first().json`). Testear con un
-   mensaje real ANTES de publicar.
-2. Agregar el **App Secret** como `META_APP_SECRET` en `deploy/.env` y recrear el
-   contenedor (`docker compose up -d`).
-3. Calcular el HMAC. Dos opciones:
-   - **Recomendado — nodo Crypto** (built-in, no necesita `require`): action `HMAC`,
-     algoritmo `SHA256`, secret `={{ $env.META_APP_SECRET }}`, valor = el raw body.
-   - Code node con `crypto`: requiere agregar `NODE_FUNCTION_ALLOW_BUILTIN=crypto` al
-     env del contenedor (por defecto n8n bloquea módulos built-in en Code nodes).
-4. Comparar con el header `x-hub-signature-256` en un nodo IF → si no coincide,
-   responder `200 OK` vacío y cortar (no revelar el motivo).
-5. **Rollout seguro (fail-open):** mientras `META_APP_SECRET` no esté seteado, dejar
-   pasar (loguear) en vez de rechazar, así no se cae el bot durante la transición.
-   Quitar el fail-open una vez verificado.
+**Comportamiento del Raw Body en esta versión de n8n (2.22) — VERIFICADO empíricamente:**
+al activar **Raw Body** en el webhook:
+- `$json.body` **sigue siendo el objeto parseado** → `Extraer mensaje` NO se rompe. ✅
+- `$json.headers['x-hub-signature-256']` trae la firma.
+- el body crudo aparece como **binario** en `$binary.data` (base64). NO hay `$json.rawBody`.
+
+**Cómo cablearlo en n8n (editar en el editor):**
+1. Nodo `Webhook WhatsApp` → Options → activar **Raw Body**. (Seguro: `$json.body`
+   queda parseado igual; el raw se agrega aparte como binario.)
+2. `META_APP_SECRET` ya está en `deploy/.env` del server (32 hex). ✓
+3. Insertar un Code node **"Validar firma"** entre el webhook (rama POST) y `Extraer
+   mensaje`, que PASA EL ITEM y agrega un flag:
+   ```js
+   const crypto = require('crypto'); // requiere NODE_FUNCTION_ALLOW_BUILTIN=crypto en el compose
+   const item = $input.first();
+   const secret = $env.META_APP_SECRET;
+   const sig = (item.json.headers || {})['x-hub-signature-256'] || '';
+   let ok = true; // fail-open
+   if (secret) {
+     const b64 = item.binary?.data?.data;
+     if (!b64) { ok = false; }
+     else {
+       const raw = Buffer.from(b64, 'base64');
+       const exp = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');
+       ok = sig.length === exp.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp));
+     }
+   }
+   return [{ json: { ...item.json, _firma_ok: ok }, binary: item.binary }];
+   ```
+4. IF `{{ $json._firma_ok }}` → true: seguir a `Extraer mensaje` (lee `$json.body` igual).
+   false: responder `200 OK` vacío y cortar (no revelar el motivo).
+5. Agregar `NODE_FUNCTION_ALLOW_BUILTIN=crypto` al `deploy/docker-compose.yml` (env de n8n)
+   + `docker compose up -d` (sin esto, `require('crypto')` falla en el Code node).
+6. **Rollout fail-open:** el código ya deja pasar si `META_APP_SECRET` no está. Para
+   probar de verdad, mandar un mensaje real y confirmar que llega; después endurecer.
+
+> Descubierto con un webhook de prueba descartable (Raw Body ON → POST tipo-Meta →
+> inspección de la salida). Aprendizaje extra: un nodo webhook importado por CLI necesita
+> el campo `webhookId` o no registra la URL de producción (queda en 404 aunque diga "Published").
 
 ---
 
