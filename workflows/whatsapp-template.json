@@ -46,7 +46,7 @@
             {
               "id": "c2",
               "leftValue": "={{ $json.query['hub.verify_token'] }}",
-              "rightValue": "=ASSISTENTE_TECNICOS_INDEPENDIENT_2026",
+              "rightValue": "={{ $env.VERIFY_TOKEN }}",
               "operator": {
                 "type": "string",
                 "operation": "equals"
