@@ -1,3 +1,9 @@
+{
+    # El plugin caddy-ratelimit (imagen custom, ver Dockerfile.caddy) agrega la
+    # directiva `rate_limit`; hay que ordenarla en el pipeline de Caddy.
+    order rate_limit before basicauth
+}
+
 n8n.tecnicosia.com {
     # Límite de tamaño de body (security #6): corta payloads gigantes antes de llegar
     # a n8n. 512KB sobra para webhooks de Meta (<10KB) y el catálogo del form /alta.
@@ -5,11 +11,27 @@ n8n.tecnicosia.com {
         max_size 512KB
     }
 
+    # Form HTML de onboarding (estático). Es solo la página; el POST va al webhook.
     handle /alta* {
         root * /srv/forms
         rewrite * /alta-tecnico.html
         file_server
     }
+
+    # Rate-limit (security #2) SOLO en el webhook de onboarding: cada POST dispara una
+    # llamada al LLM (costo). 10 req/min por IP. NO se rate-limita /webhook/whatsapp
+    # (Meta puede mandar ráfagas legítimas de notificaciones).
+    handle /webhook/alta-tecnico {
+        rate_limit {
+            zone alta {
+                key {remote_host}
+                events 10
+                window 1m
+            }
+        }
+        reverse_proxy n8n:5678
+    }
+
     handle {
         reverse_proxy n8n:5678
     }

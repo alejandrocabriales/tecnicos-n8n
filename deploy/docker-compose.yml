@@ -1,6 +1,9 @@
 services:
   caddy:
-    image: caddy:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    image: tecnicos-caddy:latest
     restart: unless-stopped
     ports:
       - "80:80"

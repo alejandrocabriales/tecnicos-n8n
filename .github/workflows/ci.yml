@@ -38,6 +38,6 @@ jobs:
         run: |
           grep -q "n8nio/n8n" deploy/docker-compose.yml \
             || { echo "❌ docker-compose sin n8n"; exit 1; }
-          grep -q "image: caddy" deploy/docker-compose.yml \
+          grep -qi "caddy" deploy/docker-compose.yml \
             || { echo "❌ docker-compose sin Caddy"; exit 1; }
           echo "✓ docker-compose OK"
