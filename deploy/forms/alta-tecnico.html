@@ -65,6 +65,11 @@
   .msg{margin-top:16px;padding:14px 16px;border-radius:var(--radius);font-weight:600;display:none}
   .msg.ok{display:block;background:#e8f5ec;color:#1f7a43;border:1px solid #bfe3cc}
   .msg.err{display:block;background:#fdecea;color:#b3261e;border:1px solid #f5c6c2}
+  .thanks{display:none;text-align:center;padding:30px 8px}
+  .thanks .check{width:76px;height:76px;border-radius:50%;background:#e8f5ec;color:#1f7a43;
+    display:grid;place-items:center;font-size:40px;margin:0 auto 20px}
+  .thanks h2{margin:0 0 10px;font-size:28px}
+  .thanks p{color:var(--muted);max-width:400px;margin:0 auto 6px}
   @media(max-width:620px){
     body{padding:20px 12px 48px}
     h1{font-size:30px}
@@ -164,6 +169,13 @@
           </div>
           <div class="msg" id="msg"></div>
         </form>
+
+        <div class="thanks" id="thanks">
+          <div class="check">✓</div>
+          <h2>¡Gracias<span id="thanksName"></span>!</h2>
+          <p>Recibimos los datos del técnico. Nos vamos a estar contactando para activar el asistente. 🙌</p>
+          <p>Ya podés cerrar esta página.</p>
+        </div>
       </div>
     </div>
     <footer>Los campos marcados con <span style="color:var(--accent)">*</span> son obligatorios.</footer>
@@ -198,10 +210,12 @@
         body: JSON.stringify(data),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
-      const res = await r.json().catch(() => ({}));
-      msg.className = "msg ok";
-      msg.textContent = "✅ " + (res.mensaje || ("Técnico " + (data.nombre || "") + " creado correctamente."));
-      form.reset();
+      await r.json().catch(() => ({}));
+      // ocultar el formulario y mostrar el agradecimiento
+      form.style.display = "none";
+      document.getElementById("thanksName").textContent = data.nombre ? (", " + data.nombre) : "";
+      document.getElementById("thanks").style.display = "block";
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       msg.className = "msg err";
       msg.textContent = "❌ Hubo un problema al crear el técnico. Probá de nuevo en un momento.";
