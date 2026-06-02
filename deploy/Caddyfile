@@ -1,4 +1,10 @@
 n8n.tecnicosia.com {
+    # Límite de tamaño de body (security #6): corta payloads gigantes antes de llegar
+    # a n8n. 512KB sobra para webhooks de Meta (<10KB) y el catálogo del form /alta.
+    request_body {
+        max_size 512KB
+    }
+
     handle /alta* {
         root * /srv/forms
         rewrite * /alta-tecnico.html
