@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Conectá tu WhatsApp</title>
+<style>
+  :root{
+    --bg:#faf3ea; --card:#ffffff; --ink:#3a2e25; --muted:#8b7a6b;
+    --line:#ece1d4; --accent:#c2562f; --accent-2:#e08a4f; --accent-soft:#fbe9dd;
+    --wa:#25d366; --wa-dark:#128c7e;
+    --radius:14px; --shadow:0 10px 30px rgba(140,90,50,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;padding:32px 16px 64px}
+  .wrap{max-width:620px;margin:0 auto}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);
+    color:var(--accent);font-weight:600;font-size:13px;padding:7px 14px;border-radius:999px}
+  header{text-align:center;margin-bottom:22px}
+  h1{font-size:36px;margin:14px 0 8px;letter-spacing:-.02em}
+  header p{color:var(--muted);max-width:440px;margin:0 auto}
+  .card{background:var(--card);border-radius:20px;box-shadow:var(--shadow);
+    overflow:hidden;border:1px solid var(--line)}
+  .card-top{height:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+  .card-body{padding:28px}
+  .steps{list-style:none;padding:0;margin:0 0 24px}
+  .steps li{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+  .steps .n{width:26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+    font-weight:700;font-size:13px;display:grid;place-items:center;flex:none;margin-top:1px}
+  .steps .t b{display:block;font-size:14.5px}
+  .steps .t span{color:var(--muted);font-size:13px}
+  .btn{font:inherit;font-weight:700;border-radius:var(--radius);padding:15px 22px;cursor:pointer;border:none;
+    width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:16px}
+  .btn-wa{background:var(--wa);color:#fff}
+  .btn-wa:hover{background:var(--wa-dark)}
+  .btn-wa:disabled{opacity:.55;cursor:not-allowed}
+  .note{color:var(--muted);font-size:12.5px;text-align:center;margin-top:14px}
+  .msg{margin-top:18px;padding:14px 16px;border-radius:var(--radius);font-weight:600;display:none}
+  .msg.ok{display:block;background:#e8f5ec;color:#1f7a43;border:1px solid #bfe3cc}
+  .msg.err{display:block;background:#fdecea;color:#b3261e;border:1px solid #f5c6c2}
+  .msg.info{display:block;background:#eef4fb;color:#1d4e89;border:1px solid #cdddef}
+  .debug{margin-top:18px;border:1px dashed var(--line);border-radius:var(--radius);background:#fdfaf6;
+    padding:14px 16px;font-size:12.5px;display:none}
+  .debug h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .debug pre{margin:0;white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;
+    color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px}
+  .thanks{display:none;text-align:center;padding:20px 8px}
+  .thanks .check{width:76px;height:76px;border-radius:50%;background:#e8f5ec;color:#1f7a43;
+    display:grid;place-items:center;font-size:40px;margin:0 auto 18px}
+  .thanks h2{margin:0 0 10px;font-size:26px}
+  .thanks p{color:var(--muted);max-width:400px;margin:0 auto 6px}
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:18px}
+  @media(max-width:620px){
+    body{padding:20px 12px 48px}
+    h1{font-size:28px}
+    .card-body{padding:20px}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="pill">🔗 Conexión de WhatsApp</span>
+      <h1>Conectá tu WhatsApp</h1>
+      <p>En un clic conectás tu número de WhatsApp Business y el asistente empieza a responder por vos.</p>
+    </header>
+
+    <div class="card">
+      <div class="card-top"></div>
+      <div class="card-body">
+        <div id="panel">
+          <ul class="steps">
+            <li><span class="n">1</span><span class="t"><b>Tocá el botón verde</b><span>Se abre una ventana de Facebook.</span></span></li>
+            <li><span class="n">2</span><span class="t"><b>Elegí o creá tu cuenta de WhatsApp Business</b><span>Usá un número que NO esté en la app de WhatsApp.</span></span></li>
+            <li><span class="n">3</span><span class="t"><b>Confirmá el código</b><span>Te llega por SMS o llamada.</span></span></li>
+            <li><span class="n">4</span><span class="t"><b>¡Listo!</b><span>Tu asistente queda activo.</span></span></li>
+          </ul>
+
+          <button id="connectBtn" class="btn btn-wa" disabled>
+            <span style="font-size:20px">🟢</span> Conectar mi WhatsApp
+          </button>
+          <p class="note" id="sdkNote">Cargando…</p>
+
+          <div class="msg" id="msg"></div>
+
+          <!-- Panel de debug: visible solo en modo dev (?debug=1) -->
+          <div class="debug" id="debug">
+            <h4>Datos capturados (dev)</h4>
+            <pre id="debugBox">esperando…</pre>
+          </div>
+        </div>
+
+        <div class="thanks" id="thanks">
+          <div class="check">✓</div>
+          <h2>¡WhatsApp conectado!</h2>
+          <p>Tu número quedó vinculado. El asistente ya está activo y empezará a responder por vos.</p>
+        </div>
+      </div>
+    </div>
+
+    <footer>tecnicosIA · conexión segura vía Meta</footer>
+  </div>
+
+  <!-- ===== Configuración (valores públicos) ===== -->
+  <script>
+    const APP_ID    = "840797665771719";   // App ID (público, va en el front)
+    const CONFIG_ID = "963465819830647";   // Configuration ID del Embedded Signup
+    const GRAPH_VERSION = "v23.0";
+    // Endpoint backend que canjea el code y da de alta al técnico (Fase C, n8n)
+    const BACKEND_URL = "https://n8n.tecnicosia.com/webhook/conectar";
+    const DEBUG = new URLSearchParams(location.search).has("debug");
+  </script>
+
+  <!-- ===== SDK de Facebook ===== -->
+  <script>
+    window.fbAsyncInit = function () {
+      FB.init({
+        appId: APP_ID,
+        autoLogAppEvents: true,
+        xfbml: true,
+        version: GRAPH_VERSION,
+      });
+      // SDK listo → habilitar botón
+      document.getElementById("connectBtn").disabled = false;
+      document.getElementById("sdkNote").textContent = "Conexión segura gestionada por Meta.";
+    };
+  </script>
+  <script async defer crossorigin="anonymous" src="https://connect.facebook.net/es_LA/sdk.js"></script>
+
+  <!-- ===== Lógica del Embedded Signup ===== -->
+  <script>
+    let sessionData = null; // { phone_number_id, waba_id } que manda el popup
+
+    if (DEBUG) document.getElementById("debug").style.display = "block";
+
+    function showMsg(text, kind) {
+      const el = document.getElementById("msg");
+      el.textContent = text;
+      el.className = "msg " + kind;
+    }
+    function dbg(obj) {
+      if (!DEBUG) return;
+      document.getElementById("debugBox").textContent =
+        JSON.stringify(obj, null, 2);
+    }
+
+    // El popup de Embedded Signup avisa el resultado por postMessage
+    window.addEventListener("message", (event) => {
+      if (!event.origin || !event.origin.endsWith("facebook.com")) return;
+      let data;
+      try { data = JSON.parse(event.data); } catch { return; }
+      if (data.type !== "WA_EMBEDDED_SIGNUP") return;
+
+      // data.event: 'FINISH' | 'CANCEL' | 'ERROR'
+      if (data.event === "FINISH") {
+        sessionData = data.data; // { phone_number_id, waba_id }
+        dbg({ paso: "popup FINISH", ...sessionData });
+      } else if (data.event === "CANCEL") {
+        showMsg("Cancelaste la conexión antes de terminar. Podés intentar de nuevo.", "info");
+        dbg({ paso: "popup CANCEL", detalle: data.data });
+      } else if (data.event === "ERROR") {
+        showMsg("Hubo un error en la conexión. Intentá de nuevo.", "err");
+        dbg({ paso: "popup ERROR", detalle: data.data });
+      }
+    });
+
+    function launchSignup() {
+      FB.login(function (response) {
+        if (response.authResponse && response.authResponse.code) {
+          const code = response.authResponse.code;
+          dbg({ paso: "login OK", code, ...(sessionData || {}) });
+          enviarAlBackend(code, sessionData);
+        } else {
+          showMsg("No se completó el inicio de sesión. Intentá de nuevo.", "info");
+          dbg({ paso: "login sin code", response });
+        }
+      }, {
+        config_id: CONFIG_ID,
+        response_type: "code",
+        override_default_response_type: true,
+        extras: {
+          setup: {},
+          featureType: "",
+          sessionInfoVersion: "3",
+        },
+      });
+    }
+
+    async function enviarAlBackend(code, session) {
+      showMsg("Conectando tu número…", "info");
+      const payload = {
+        code,
+        phone_number_id: session && session.phone_number_id,
+        waba_id: session && session.waba_id,
+      };
+      try {
+        const res = await fetch(BACKEND_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        // éxito
+        document.getElementById("panel").style.display = "none";
+        document.getElementById("thanks").style.display = "block";
+        dbg({ paso: "backend OK", payload });
+      } catch (err) {
+        // En dev el backend todavía no existe: igual capturamos los datos arriba.
+        showMsg(
+          DEBUG
+            ? "Backend aún no conectado (Fase C). Datos capturados abajo ✓"
+            : "No pudimos terminar la conexión. Probá de nuevo en un momento.",
+          DEBUG ? "info" : "err"
+        );
+        dbg({ paso: "backend FALLO", error: String(err), payload });
+      }
+    }
+
+    document.getElementById("connectBtn").addEventListener("click", launchSignup);
+  </script>
+</body>
+</html>
