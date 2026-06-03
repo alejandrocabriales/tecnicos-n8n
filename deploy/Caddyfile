@@ -26,8 +26,6 @@ n8n.tecnicosia.com {
         file_server
     }
 
-<<<<<<< Updated upstream
-=======
     # Política de privacidad (requisito de Meta para acceso avanzado / App Review).
     handle /privacidad* {
         root * /srv/forms
@@ -42,7 +40,6 @@ n8n.tecnicosia.com {
         file_server
     }
 
->>>>>>> Stashed changes
     # Rate-limit (security #2) SOLO en el webhook de onboarding: cada POST dispara una
     # llamada al LLM (costo). 10 req/min por IP. NO se rate-limita /webhook/whatsapp
     # (Meta puede mandar ráfagas legítimas de notificaciones).
