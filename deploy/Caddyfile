@@ -18,6 +18,14 @@ n8n.tecnicosia.com {
         file_server
     }
 
+    # Portal Embedded Signup (estático): el técnico conecta su WhatsApp en un clic.
+    # La página lanza el popup de Meta; el POST con el code va al webhook /conectar.
+    handle /conectar* {
+        root * /srv/forms
+        rewrite * /conectar.html
+        file_server
+    }
+
     # Rate-limit (security #2) SOLO en el webhook de onboarding: cada POST dispara una
     # llamada al LLM (costo). 10 req/min por IP. NO se rate-limita /webhook/whatsapp
     # (Meta puede mandar ráfagas legítimas de notificaciones).
