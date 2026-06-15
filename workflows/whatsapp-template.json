@@ -1,603 +1,13 @@
 {
-  "updatedAt": "2026-06-01T22:26:19.426Z",
-  "createdAt": "2026-06-01T21:44:11.178Z",
-  "id": "dYhk1bGHFcMMY13Y",
-  "name": "WhatsApp Template (Fase 1.1 - sin DB)",
-  "description": null,
   "active": true,
-  "isArchived": false,
-  "nodes": [
-    {
-      "parameters": {
-        "multipleMethods": true,
-        "path": "whatsapp",
-        "responseMode": "responseNode",
-        "options": {}
-      },
-      "id": "94498f07-24f4-48eb-8723-8dbd784bc269",
-      "name": "Webhook WhatsApp",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        -480,
-        -208
-      ],
-      "webhookId": "whatsapp-main"
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 1
-          },
-          "conditions": [
-            {
-              "id": "c1",
-              "leftValue": "={{ $json.query['hub.mode'] }}",
-              "rightValue": "subscribe",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            },
-            {
-              "id": "c2",
-              "leftValue": "={{ $json.query['hub.verify_token'] }}",
-              "rightValue": "={{ $env.VERIFY_TOKEN }}",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "71014209-49a9-4450-a75a-548d621a5800",
-      "name": "Es verificacion Meta?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        -288,
-        -208
-      ],
-      "alwaysOutputData": false
-    },
-    {
-      "parameters": {
-        "respondWith": "text",
-        "responseBody": "={{ $json.query['hub.challenge'] }}",
-        "options": {}
-      },
-      "id": "d5a1ef7a-8fe5-45b9-933a-726842a1f8c8",
-      "name": "Devolver challenge",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1,
-      "position": [
-        -160,
-        -352
-      ]
-    },
-    {
-      "parameters": {
-        "respondWith": "text",
-        "responseBody": "EVENT_RECEIVED",
-        "options": {}
-      },
-      "id": "5d7bb3a3-1dcb-4152-9707-8fbdc9d639d3",
-      "name": "Confirmar a Meta",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1,
-      "position": [
-        -144,
-        -48
-      ]
-    },
-    {
-      "parameters": {
-        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\nconst value = body.entry?.[0]?.changes?.[0]?.value;\nconst message = value?.messages?.[0];\n\n// Sin mensaje (webhooks de estado entregado/leído, etc.) → cortar flujo\nif (!message) {\n  return [];\n}\n\n// Detectar texto venga como venga (no confiamos solo en message.type)\nlet text = \"\";\nif (message.text?.body) {\n  text = message.text.body;                                 // texto normal\n} else if (message.button?.text) {\n  text = message.button.text;                               // respuesta de botón\n} else if (message.interactive?.button_reply?.title) {\n  text = message.interactive.button_reply.title;            // botón interactivo\n} else if (message.interactive?.list_reply?.title) {\n  text = message.interactive.list_reply.title;              // lista interactiva\n}\n\nconst tipo = message.type || \"desconocido\";\n\n// Si de verdad no hay texto (audio, imagen, sticker, ubicación...) pedir que escriban\nif (!text) {\n  text = `[El cliente envió un mensaje de tipo \"${tipo}\", que no puedo leer. Pedile amablemente que escriba su consulta por texto.]`;\n}\n\nreturn [{\n  json: {\n    tipo: \"mensaje\",\n    from: message.from,\n    text: text,\n    tipo_mensaje: tipo,\n    timestamp: message.timestamp,\n    whatsapp_number_id: value.metadata.phone_number_id\n  }\n}];"
-      },
-      "id": "90eb32d2-ad84-431a-93cc-6b57ac982032",
-      "name": "Extraer mensaje",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        32,
-        -32
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://graph.facebook.com/v21.0/{{ $('Extraer mensaje').item.json.whatsapp_number_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $('Buscar cliente').item.json.whatsapp_token || $env.WHATSAPP_TOKEN }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{\n  {\n    messaging_product: \"whatsapp\",\n    to: $('Extraer mensaje').item.json.from,\n    type: \"text\",\n    text: { body: $('Parsear LLM').item.json.respuesta }\n  }\n}}",
-        "options": {}
-      },
-      "id": "fc0a0d70-e97a-4ae4-a03c-c51e29fe3162",
-      "name": "WhatsApp send echo",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1440,
-        112
-      ]
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT * FROM clientes\nWHERE whatsapp_number_id = '{{ $json.whatsapp_number_id }}'\nAND activo = true",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        192,
-        -32
-      ],
-      "id": "a3b8d7a1-3606-490f-a3a0-39cb696226b7",
-      "name": "Buscar cliente",
-      "alwaysOutputData": true,
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "INSERT INTO conversaciones (cliente_id, telefono_usuario, ultima_actividad)\n  VALUES ('{{ $('Buscar cliente').item.json.id }}', '{{ $('Extraer mensaje').item.json.from }}', NOW())\n  ON CONFLICT (cliente_id, telefono_usuario)\n  DO UPDATE SET\n    datos = CASE\n              WHEN NOW() - conversaciones.ultima_actividad > interval '24 hours'\n              THEN '{}'::jsonb\n              ELSE conversaciones.datos\n            END,\n    estado = CASE\n               WHEN NOW() - conversaciones.ultima_actividad > interval '24 hours'\n               THEN 'inicio'\n               ELSE conversaciones.estado\n             END,\n    ultima_actividad = NOW()\n  RETURNING *;",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        336,
-        -48
-      ],
-      "id": "cb024b21-52d5-42cf-a317-1d2823e7396e",
-      "name": "Leer/crear conversación",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://openrouter.ai/api/v1/chat/completions",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{$json}}",
-        "options": {
-          "timeout": 30000
-        }
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        784,
-        -32
-      ],
-      "id": "9bc16314-ba27-4f67-bd92-885e11863138",
-      "name": "LLM responder",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "jsCode": "const content = $input.first().json.choices[0].message.content;\nconst parsed = JSON.parse(content);\n\n// Datos previos guardados (de \"Leer/crear conversación\")\nconst previos = $('Leer/crear conversación').first().json.datos || {};\nconst nuevos = parsed.datos || {};\n\n// Merge: lo nuevo pisa lo viejo SOLO si no es null/vacío\nconst datos = { ...previos };\nfor (const k in nuevos) {\n  const v = nuevos[k];\n  if (v !== null && v !== undefined && v !== \"\") {\n    datos[k] = v;\n  }\n}\n\n// --- Limpiar campos de texto (trim) ---\nfor (const k of [\"nombre\", \"problema\", \"zona\"]) {\n  if (typeof datos[k] === \"string\") datos[k] = datos[k].trim();\n}\n\n// --- Normalizar urgencia en CÓDIGO ---\nconst urg = String(datos.urgencia || \"\").toLowerCase().trim();\nif ([\"alta\", \"media\", \"baja\"].includes(urg)) {\n  datos.urgencia = urg;\n} else if (urg === \"true\" || urg === \"urgente\" || urg === \"urgencia\") {\n  datos.urgencia = \"alta\";\n} else {\n  datos.urgencia = \"media\";\n}\n\n// --- Limpiar precio_estimado: dejar SOLO el rango \"$x–$y\" si aparece ---\nlet precio = parsed.precio_estimado;\nif (typeof precio === \"string\") {\n  precio = precio.trim();\n  const m = precio.match(/\\$\\s?[\\d.,]+\\s?[–\\-aA]\\s?\\$?\\s?[\\d.,]+/);\n  if (m) precio = m[0].replace(/\\s+/g, \"\").replace(/[aA-]/, \"–\");\n} else {\n  precio = null;\n}\nprecio = precio || null;\n\n// --- Detectar CONFIRMACIÓN en CÓDIGO ---\nconst userMsg = ($('Extraer mensaje').first().json.text || \"\")\n  .toLowerCase().normalize(\"NFD\").replace(/[̀-ͯ]/g, \"\");\nconst palabras = userMsg.replace(/[^a-z\\s]/g, \" \").split(/\\s+/).filter(Boolean);\nconst SI = new Set([\"si\",\"sii\",\"siii\",\"sip\",\"dale\",\"ok\",\"oka\",\"okey\",\"okay\",\"listo\",\n  \"confirmo\",\"confirmar\",\"confirmado\",\"perfecto\",\"correcto\",\"obvio\",\"claro\",\"va\",\"vale\",\n  \"joya\",\"barbaro\",\"genial\",\"adelante\",\"hagamoslo\",\"porfa\",\"bueno\",\"exacto\",\"tal\",\"cual\",\"mandale\"]);\nconst NO = new Set([\"no\",\"todavia\",\"aun\",\"despues\",\"espera\",\"cancela\",\"cancelar\",\"pera\"]);\nconst afirmativo = palabras.some(p => SI.has(p));\nconst negativo = palabras.some(p => NO.has(p));\n\nconst yaTeniaLos3 = !!(previos.nombre && previos.problema && previos.zona);\ndatos.confirmado = (datos.confirmado === true) || (yaTeniaLos3 && afirmativo && !negativo);\n\n// Lead completo = 3 datos + confirmación\nconst lead_completo = !!(datos.nombre && datos.problema && datos.zona && datos.confirmado === true);\n\nreturn [{\n  json: {\n    respuesta: parsed.respuesta || \"Perdón, ¿me lo repetís?\",\n    datos: datos,\n    precio_estimado: precio,\n    lead_completo: lead_completo\n  }\n}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        928,
-        -32
-      ],
-      "id": "63168c2d-b966-40a4-8aab-ee4fc8022a8d",
-      "name": "Parsear LLM"
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE conversaciones\n  SET datos = $${{ JSON.stringify($('Parsear LLM').item.json.datos) }}$$::jsonb,\n      ultima_actividad = NOW()\n  WHERE cliente_id = '{{ $('Buscar cliente').item.json.id }}'\n    AND telefono_usuario = '{{ $('Extraer mensaje').item.json.from }}'\n  RETURNING datos;",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        1072,
-        -32
-      ],
-      "id": "6440d7b8-5dfc-404e-8f67-5acf77434877",
-      "name": "Guardar datos",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "jsCode": "const cliente = $('Buscar cliente').first().json;\nconst mensajeUsuario = $('Extraer mensaje').first().json.text;\nconst datosPrevios = $('Leer/crear conversación').first().json.datos;\n\n// Catálogo de precios como texto\nconst filas = $('Leer catálogo').all();\nconst catalogo = filas.map(f => {\n  const m = f.json.metadata;\n  return `- ${f.json.contenido}: $${m.precio_min}–$${m.precio_max} UYU`;\n}).join('\\n');\n\n// Personalización por cliente (solo si está cargada en la base)\nconst horario = cliente.horario\n  ? `\\nHorario de trabajo de ${cliente.nombre}: ${cliente.horario}. Si piden algo claramente fuera de horario, avisá con amabilidad pero igual tomá la consulta.`\n  : \"\";\nconst extra = cliente.instrucciones_extra\n  ? `\\nIndicaciones especiales de ${cliente.nombre} (respetalas siempre): ${cliente.instrucciones_extra}`\n  : \"\";\n\nconst systemContent = `Sos el asistente de WhatsApp de ${cliente.nombre}, ${cliente.oficio} en ${cliente.zona}. ${cliente.nombre} está en obra y no puede atender; vos lo atendés y dejás la consulta lista para que ${cliente.nombre} la cierre.\n\nTU ESTILO (español rioplatense, voseo, cálido y profesional). Ante una consulta:\n- Das un diagnóstico breve y probable de qué puede ser.\n- Das un rango de precio en pesos uruguayos, separando mano de obra de materiales/repuestos cuando aplique. Usá el catálogo de abajo como referencia.\n- Si es urgente: primero calmá y, si podés, dale un consejo inmediato (ej: cerrar la llave de paso).\n- Si el trabajo es grande o no se puede cotizar sin ver: decilo, proponé visita sin cargo y dale un orden de magnitud.\n- Si requiere matriculado (calefón a gas, tanques, bombas, saneamiento): aclaralo.\n\nCatálogo de servicios y precios de referencia (solo mano de obra, pesos uruguayos):\n${catalogo}\n${horario}${extra}\n\nCÓMO JUNTÁS EL LEAD (3 datos: nombre, problema y zona):\n- Extraé los datos SOLO de lo que el cliente escribió en ESTA conversación. Nunca inventes ni asumas un nombre o una zona que el cliente no dijo.\n- No hagas preguntas técnicas de más (no pidas marca, modelo, fotos, medidas): eso lo resuelve ${cliente.nombre} en la visita.\n- Pedí de a UN dato por mensaje, el que falte.\n- El que escribe es el CLIENTE; nunca lo confundas con ${cliente.nombre} (el técnico).\n\nPASO DE CONFIRMACIÓN (MUY IMPORTANTE):\n- Cuando ya tengas los 3 datos (nombre, problema y zona), NO registres nada todavía. Primero mostrá un resumen corto (problema, zona, precio estimado) y preguntá si querés que le pase la consulta a ${cliente.nombre}. En ese mensaje poné \"confirmado\": false.\n- SOLO cuando el cliente responda que sí (sí, dale, correcto, perfecto, confirmo, etc.), poné \"confirmado\": true y respondé un cierre cálido tipo \"¡Genial! ${cliente.nombre} se contacta con vos a la brevedad.\"\n- Nunca digas que registraste o agendaste algo: de eso se encarga el sistema.\n\nDatos que ya tenés de esta conversación: ${JSON.stringify(datosPrevios)}\n\nFORMATO EXACTO de cada campo del JSON:\n- respuesta: texto para el cliente, voseo, cálido.\n- datos.nombre: solo el nombre del cliente (texto) o null.\n- datos.problema: el problema en pocas palabras describiendo QUÉ pasa, no la acción a hacer. Ej: \"baño tapado\", \"pérdida de agua\", \"canilla que gotea\". NO \"tapar el baño\".\n- datos.zona: el barrio/zona (texto) o null.\n- datos.urgencia: SIEMPRE uno de estos textos: \"alta\" (si dice urgente/ya/rebalsa/inunda), \"media\" (normal) o \"baja\". NUNCA true/false ni números.\n- datos.confirmado: booleano (true solo tras el \"sí\" del cliente).\n- precio_estimado: SOLO el rango de precios, ej \"$1.500–$2.800\". Sin el nombre del servicio ni la palabra UYU. null si no podés estimar.\n- lead_completo: booleano.\n\nDevolvés SIEMPRE un objeto JSON con EXACTAMENTE estas claves: respuesta, datos (con nombre, problema, zona, urgencia, confirmado), precio_estimado y lead_completo. Mantené lo ya conocido y poné null lo que falte.`;\n\nconst body = {\n  model: \"openai/gpt-4o-mini\",\n  response_format: { type: \"json_object\" },\n  messages: [\n    { role: \"system\", content: systemContent },\n    { role: \"user\", content: mensajeUsuario }\n  ]\n};\n\nreturn [{ json: body }];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        640,
-        -32
-      ],
-      "id": "a38504f0-f0f0-4ee8-8f5d-5c1afdfc7d98",
-      "name": "Armar body LLM"
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT contenido, metadata FROM servicios\n  WHERE cliente_id = '{{ $('Buscar cliente').item.json.id }}'\n  ORDER BY contenido;",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        496,
-        -48
-      ],
-      "id": "87f53db9-c0d3-4118-a740-749a1283027a",
-      "name": "Leer catálogo",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 3
-          },
-          "conditions": [
-            {
-              "id": "b3d05c84-025d-4f64-b725-81b2a89b132e",
-              "leftValue": "={{ $('Parsear LLM').item.json.lead_completo }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        1232,
-        -16
-      ],
-      "id": "60b469d4-f9a2-4432-8f52-52f9b9b1bd0d",
-      "name": "Lead completo"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://graph.facebook.com/v21.0/{{ $('Extraer mensaje').item.json.whatsapp_number_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $('Buscar cliente').item.json.whatsapp_token || $env.WHATSAPP_TOKEN }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  messaging_product: \"whatsapp\",\n  to: $('Extraer mensaje').item.json.from,\n  type: \"text\",\n  text: {\n    body:\n      \"✅ *Consulta registrada*\\n\\n\" +\n      \"👤 \" + ($('Parsear LLM').item.json.datos?.nombre || \"Cliente\") + \"\\n\" +\n      \"🔧 \" + ($('Buscar cliente').item.json.oficio || \"Servicio\") + \"\\n\" +\n      \"📋 \" + ($('Parsear LLM').item.json.datos?.problema || \"Sin detalle\") + \"\\n\" +\n      \"📍 \" + ($('Parsear LLM').item.json.datos?.zona || \"Sin zona\") + \"\\n\" +\n      \"💲 \" + ($('Parsear LLM').item.json.precio_estimado || \"a confirmar\") + \"\\n\\n\" +\n      \"_\" + ($('Buscar cliente').item.json.nombre || \"El profesional\") + \" recibe tu consulta y te confirma en menos de 1 hora._\"\n  }\n}) }}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        1616,
-        -192
-      ],
-      "id": "8acfbf9f-95d1-401d-bf77-f2013a06ef41",
-      "name": "Card cliente"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://graph.facebook.com/v21.0/{{ $('Extraer mensaje').item.json.whatsapp_number_id }}/messages",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $('Buscar cliente').item.json.whatsapp_token || $env.WHATSAPP_TOKEN }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n    messaging_product: \"whatsapp\",\n    to: $('Buscar cliente').item.json.telefono,\n    type: \"text\",\n    text: { body: \"🔔 *Nuevo lead*\\n\\n👤 \" + $('Parsear LLM').item.json.datos.nombre + \"\\n📋 \" + $('Parsear LLM').item.json.datos.problema\n  + \"\\n📍 \" + $('Parsear LLM').item.json.datos.zona + \"\\n⚡ \" + ($('Parsear LLM').item.json.datos.urgencia || \"normal\") + \"\\n💲 \" +\n  ($('Parsear LLM').item.json.precio_estimado || \"a confirmar\") + \"\\n📱 \" + $('Extraer mensaje').item.json.from + \"\\n\\n💬 wa.me/\" +\n  $('Extraer mensaje').item.json.from }\n  }) }}",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        1840,
-        -64
-      ],
-      "id": "1374abac-90b7-4ef7-abe9-5a07fc677fa4",
-      "name": "Aviso Juan"
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": " INSERT INTO leads (cliente_id, nombre_contacto, telefono_contacto, problema, zona, urgencia, datos_completos)\n  VALUES (\n    '{{ $('Buscar cliente').item.json.id }}',\n    $${{ $('Parsear LLM').item.json.datos.nombre }}$$,\n    '{{ $('Extraer mensaje').item.json.from }}',\n    $${{ $('Parsear LLM').item.json.datos.problema }}$$,\n    $${{ $('Parsear LLM').item.json.datos.zona }}$$,\n    $${{ $('Parsear LLM').item.json.datos.urgencia || 'normal' }}$$,\n    $${{ JSON.stringify(Object.assign({}, $('Parsear LLM').item.json.datos, { precio_estimado: $('Parsear LLM').item.json.precio_estimado\n  })) }}$$::jsonb\n  )\n  RETURNING id;",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        1424,
-        -64
-      ],
-      "id": "1b8524c3-0b51-4fc8-ac9f-86b76dd40411",
-      "name": "Crear lead",
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "UPDATE conversaciones\n  SET datos = '{}'::jsonb, estado = 'inicio'\n  WHERE cliente_id = '{{ $('Buscar cliente').item.json.id }}'\n    AND telefono_usuario = '{{ $('Extraer mensaje').item.json.from }}';",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        2064,
-        -80
-      ],
-      "id": "179689d0-834f-47e4-ad7c-842771d89e65",
-      "name": "Resetear conversación",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    }
-  ],
   "connections": {
-    "Webhook WhatsApp": {
-      "main": [
-        [
-          {
-            "node": "Es verificacion Meta?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Es verificacion Meta?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Es verificacion Meta?": {
-      "main": [
-        [
-          {
-            "node": "Devolver challenge",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Confirmar a Meta",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Confirmar a Meta": {
-      "main": [
-        [
-          {
-            "node": "Extraer mensaje",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Extraer mensaje": {
-      "main": [
-        [
-          {
-            "node": "Buscar cliente",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Buscar cliente": {
-      "main": [
-        [
-          {
-            "node": "Leer/crear conversación",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Leer/crear conversación": {
-      "main": [
-        [
-          {
-            "node": "Leer catálogo",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "LLM responder": {
-      "main": [
-        [
-          {
-            "node": "Parsear LLM",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Parsear LLM": {
-      "main": [
-        [
-          {
-            "node": "Guardar datos",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Armar body LLM": {
       "main": [
         [
           {
+            "index": 0,
             "node": "LLM responder",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Leer catálogo": {
-      "main": [
-        [
-          {
-            "node": "Armar body LLM",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Guardar datos": {
-      "main": [
-        [
-          {
-            "node": "Lead completo",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Lead completo": {
-      "main": [
-        [
-          {
-            "node": "Crear lead",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "WhatsApp send echo",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Card cliente": {
-      "main": [
-        [
-          {
-            "node": "Aviso Juan",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Crear lead": {
-      "main": [
-        [
-          {
-            "node": "Card cliente",
-            "type": "main",
-            "index": 0
+            "type": "main"
           }
         ]
       ]
@@ -606,49 +16,608 @@
       "main": [
         [
           {
+            "index": 0,
             "node": "Resetear conversación",
-            "type": "main",
-            "index": 0
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Buscar cliente": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Leer/crear conversación",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Card cliente": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Aviso Juan",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Confirmar a Meta": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Extraer mensaje",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Crear lead": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Card cliente",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Es verificacion Meta?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Devolver challenge",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Confirmar a Meta",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Extraer mensaje": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Buscar cliente",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Guardar datos": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Lead completo",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "LLM responder": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Parsear LLM",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Lead completo": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Crear lead",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "WhatsApp send echo",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Leer catálogo": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Armar body LLM",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Leer/crear conversación": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Leer catálogo",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Parsear LLM": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Guardar datos",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Webhook WhatsApp": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Es verificacion Meta?",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Es verificacion Meta?",
+            "type": "main"
           }
         ]
       ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
-  },
-  "staticData": null,
-  "meta": {
-    "templateCredsSetupCompleted": true
-  },
-  "pinData": {},
-  "versionId": "075a4036-8541-4da9-b195-ce4176513d1a",
-  "activeVersionId": "075a4036-8541-4da9-b195-ce4176513d1a",
-  "versionCounter": 16,
-  "triggerCount": 1,
-  "tags": [],
-  "shared": [
+  "description": null,
+  "id": "dYhk1bGHFcMMY13Y",
+  "name": "WhatsApp Template (Fase 1.1 - sin DB)",
+  "nodes": [
     {
-      "updatedAt": "2026-06-01T21:44:11.184Z",
-      "createdAt": "2026-06-01T21:44:11.184Z",
-      "role": "workflow:owner",
-      "workflowId": "dYhk1bGHFcMMY13Y",
-      "projectId": "pnWCtG5PiLr781zO",
-      "project": {
-        "updatedAt": "2026-06-01T21:24:15.347Z",
-        "createdAt": "2026-06-01T20:34:47.377Z",
-        "id": "pnWCtG5PiLr781zO",
-        "name": "MANUEL ALEJANDRO CABRIALES TOLEDO <mact200590@gmail.com>",
-        "type": "personal",
-        "icon": null,
-        "description": null,
-        "creatorId": "1257a235-9361-4147-8ffb-910e44be4df7"
-      }
+      "id": "94498f07-24f4-48eb-8723-8dbd784bc269",
+      "name": "Webhook WhatsApp",
+      "parameters": {
+        "multipleMethods": true,
+        "options": {},
+        "path": "whatsapp",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        -480,
+        -208
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "whatsapp-main"
+    },
+    {
+      "alwaysOutputData": false,
+      "id": "71014209-49a9-4450-a75a-548d621a5800",
+      "name": "Es verificacion Meta?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.query['hub.mode'] }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "subscribe"
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.query['hub.verify_token'] }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "={{ $env.VERIFY_TOKEN }}"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        -288,
+        -208
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2
+    },
+    {
+      "id": "d5a1ef7a-8fe5-45b9-933a-726842a1f8c8",
+      "name": "Devolver challenge",
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}"
+      },
+      "position": [
+        -160,
+        -352
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1
+    },
+    {
+      "id": "5d7bb3a3-1dcb-4152-9707-8fbdc9d639d3",
+      "name": "Confirmar a Meta",
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "EVENT_RECEIVED"
+      },
+      "position": [
+        -144,
+        -48
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1
+    },
+    {
+      "id": "90eb32d2-ad84-431a-93cc-6b57ac982032",
+      "name": "Extraer mensaje",
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\nconst value = body.entry?.[0]?.changes?.[0]?.value;\nconst message = value?.messages?.[0];\n\n// Sin mensaje (webhooks de estado entregado/leído, etc.) → cortar flujo\nif (!message) {\n  return [];\n}\n\n// Detectar texto venga como venga (no confiamos solo en message.type)\nlet text = \"\";\nif (message.text?.body) {\n  text = message.text.body;                                 // texto normal\n} else if (message.button?.text) {\n  text = message.button.text;                               // respuesta de botón\n} else if (message.interactive?.button_reply?.title) {\n  text = message.interactive.button_reply.title;            // botón interactivo\n} else if (message.interactive?.list_reply?.title) {\n  text = message.interactive.list_reply.title;              // lista interactiva\n}\n\nconst tipo = message.type || \"desconocido\";\n\n// Si de verdad no hay texto (audio, imagen, sticker, ubicación...) pedir que escriban\nif (!text) {\n  text = `[El cliente envió un mensaje de tipo \"${tipo}\", que no puedo leer. Pedile amablemente que escriba su consulta por texto.]`;\n}\n\nreturn [{\n  json: {\n    tipo: \"mensaje\",\n    from: message.from,\n    text: text,\n    tipo_mensaje: tipo,\n    timestamp: message.timestamp,\n    whatsapp_number_id: value.metadata.phone_number_id\n  }\n}];"
+      },
+      "position": [
+        32,
+        -32
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "fc0a0d70-e97a-4ae4-a03c-c51e29fe3162",
+      "name": "WhatsApp send echo",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Buscar cliente').item.json.whatsapp_token || $env.WHATSAPP_TOKEN }}"
+            }
+          ]
+        },
+        "jsonBody": "={{\n  {\n    messaging_product: \"whatsapp\",\n    to: $('Extraer mensaje').item.json.from,\n    type: \"text\",\n    text: { body: $('Parsear LLM').item.json.respuesta }\n  }\n}}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Extraer mensaje').item.json.whatsapp_number_id }}/messages"
+      },
+      "position": [
+        1440,
+        112
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "a3b8d7a1-3606-490f-a3a0-39cb696226b7",
+      "maxTries": 3,
+      "name": "Buscar cliente",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "SELECT * FROM clientes\nWHERE whatsapp_number_id = '{{ $json.whatsapp_number_id }}'\nAND activo = true"
+      },
+      "position": [
+        192,
+        -32
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "waitBetweenTries": 2000
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "cb024b21-52d5-42cf-a317-1d2823e7396e",
+      "maxTries": 3,
+      "name": "Leer/crear conversación",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "INSERT INTO conversaciones (cliente_id, telefono_usuario, ultima_actividad)\n  VALUES ('{{ $('Buscar cliente').item.json.id }}', '{{ $('Extraer mensaje').item.json.from }}', NOW())\n  ON CONFLICT (cliente_id, telefono_usuario)\n  DO UPDATE SET\n    datos = CASE\n              WHEN NOW() - conversaciones.ultima_actividad > interval '24 hours'\n              THEN '{}'::jsonb\n              ELSE conversaciones.datos\n            END,\n    estado = CASE\n               WHEN NOW() - conversaciones.ultima_actividad > interval '24 hours'\n               THEN 'inicio'\n               ELSE conversaciones.estado\n             END,\n    ultima_actividad = NOW()\n  RETURNING *;"
+      },
+      "position": [
+        336,
+        -48
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "9bc16314-ba27-4f67-bd92-885e11863138",
+      "maxTries": 3,
+      "name": "LLM responder",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            }
+          ]
+        },
+        "jsonBody": "={{$json}}",
+        "method": "POST",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "https://openrouter.ai/api/v1/chat/completions"
+      },
+      "position": [
+        784,
+        -32
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "63168c2d-b966-40a4-8aab-ee4fc8022a8d",
+      "name": "Parsear LLM",
+      "parameters": {
+        "jsCode": "const content = $input.first().json.choices[0].message.content;\nconst parsed = JSON.parse(content);\n\n// Datos previos guardados (de \"Leer/crear conversación\")\nconst previos = $('Leer/crear conversación').first().json.datos || {};\nconst nuevos = parsed.datos || {};\n\n// Merge: lo nuevo pisa lo viejo SOLO si no es null/vacío\nconst datos = { ...previos };\nfor (const k in nuevos) {\n  const v = nuevos[k];\n  if (v !== null && v !== undefined && v !== \"\") {\n    datos[k] = v;\n  }\n}\n\n// --- Limpiar campos de texto (trim) ---\nfor (const k of [\"nombre\", \"problema\", \"zona\"]) {\n  if (typeof datos[k] === \"string\") datos[k] = datos[k].trim();\n}\n\n// --- Normalizar urgencia en CÓDIGO ---\nconst urg = String(datos.urgencia || \"\").toLowerCase().trim();\nif ([\"alta\", \"media\", \"baja\"].includes(urg)) {\n  datos.urgencia = urg;\n} else if (urg === \"true\" || urg === \"urgente\" || urg === \"urgencia\") {\n  datos.urgencia = \"alta\";\n} else {\n  datos.urgencia = \"media\";\n}\n\n// --- Limpiar precio_estimado: dejar SOLO el rango \"$x–$y\" si aparece ---\nlet precio = parsed.precio_estimado;\nif (typeof precio === \"string\") {\n  precio = precio.trim();\n  const m = precio.match(/\\$\\s?[\\d.,]+\\s?[–\\-aA]\\s?\\$?\\s?[\\d.,]+/);\n  if (m) precio = m[0].replace(/\\s+/g, \"\").replace(/[aA-]/, \"–\");\n} else {\n  precio = null;\n}\nprecio = precio || null;\n\n// --- Detectar CONFIRMACIÓN en CÓDIGO ---\nconst userMsg = ($('Extraer mensaje').first().json.text || \"\")\n  .toLowerCase().normalize(\"NFD\").replace(/[̀-ͯ]/g, \"\");\nconst palabras = userMsg.replace(/[^a-z\\s]/g, \" \").split(/\\s+/).filter(Boolean);\nconst SI = new Set([\"si\",\"sii\",\"siii\",\"sip\",\"dale\",\"ok\",\"oka\",\"okey\",\"okay\",\"listo\",\n  \"confirmo\",\"confirmar\",\"confirmado\",\"perfecto\",\"correcto\",\"obvio\",\"claro\",\"va\",\"vale\",\n  \"joya\",\"barbaro\",\"genial\",\"adelante\",\"hagamoslo\",\"porfa\",\"bueno\",\"exacto\",\"tal\",\"cual\",\"mandale\"]);\nconst NO = new Set([\"no\",\"todavia\",\"aun\",\"despues\",\"espera\",\"cancela\",\"cancelar\",\"pera\"]);\nconst afirmativo = palabras.some(p => SI.has(p));\nconst negativo = palabras.some(p => NO.has(p));\n\nconst yaTeniaLos3 = !!(previos.nombre && previos.problema && previos.zona);\ndatos.confirmado = (datos.confirmado === true) || (yaTeniaLos3 && afirmativo && !negativo);\n\n// Lead completo = 3 datos + confirmación\nconst lead_completo = !!(datos.nombre && datos.problema && datos.zona && datos.confirmado === true);\n\nreturn [{\n  json: {\n    respuesta: parsed.respuesta || \"Perdón, ¿me lo repetís?\",\n    datos: datos,\n    precio_estimado: precio,\n    lead_completo: lead_completo\n  }\n}];"
+      },
+      "position": [
+        928,
+        -32
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "6440d7b8-5dfc-404e-8f67-5acf77434877",
+      "maxTries": 3,
+      "name": "Guardar datos",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "UPDATE conversaciones\n  SET datos = $${{ JSON.stringify($('Parsear LLM').item.json.datos) }}$$::jsonb,\n      ultima_actividad = NOW()\n  WHERE cliente_id = '{{ $('Buscar cliente').item.json.id }}'\n    AND telefono_usuario = '{{ $('Extraer mensaje').item.json.from }}'\n  RETURNING datos;"
+      },
+      "position": [
+        1072,
+        -32
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "a38504f0-f0f0-4ee8-8f5d-5c1afdfc7d98",
+      "name": "Armar body LLM",
+      "parameters": {
+        "jsCode": "const cliente = $('Buscar cliente').first().json;\nconst mensajeUsuario = $('Extraer mensaje').first().json.text;\nconst datosPrevios = $('Leer/crear conversación').first().json.datos;\n\n// Catálogo de precios como texto\nconst filas = $('Leer catálogo').all();\nconst catalogo = filas.map(f => {\n  const m = f.json.metadata;\n  return `- ${f.json.contenido}: $${m.precio_min}–$${m.precio_max} UYU`;\n}).join('\\n');\n\n// Personalización por cliente (solo si está cargada en la base)\nconst horario = cliente.horario\n  ? `\\nHorario de trabajo de ${cliente.nombre}: ${cliente.horario}. Si piden algo claramente fuera de horario, avisá con amabilidad pero igual tomá la consulta.`\n  : \"\";\nconst extra = cliente.instrucciones_extra\n  ? `\\nIndicaciones especiales de ${cliente.nombre} (respetalas siempre): ${cliente.instrucciones_extra}`\n  : \"\";\n\nconst systemContent = `Sos el asistente de WhatsApp de ${cliente.nombre}, ${cliente.oficio} en ${cliente.zona}. ${cliente.nombre} está en obra y no puede atender; vos lo atendés y dejás la consulta lista para que ${cliente.nombre} la cierre.\n\nTU ESTILO (español rioplatense, voseo, cálido y profesional). Ante una consulta:\n- Das un diagnóstico breve y probable de qué puede ser.\n- Das un rango de precio en pesos uruguayos, separando mano de obra de materiales/repuestos cuando aplique. Usá el catálogo de abajo como referencia.\n- Si es urgente: primero calmá y, si podés, dale un consejo inmediato (ej: cerrar la llave de paso).\n- Si el trabajo es grande o no se puede cotizar sin ver: decilo, proponé visita sin cargo y dale un orden de magnitud.\n- Si requiere matriculado (calefón a gas, tanques, bombas, saneamiento): aclaralo.\n\nCatálogo de servicios y precios de referencia (solo mano de obra, pesos uruguayos):\n${catalogo}\n${horario}${extra}\n\nCÓMO JUNTÁS EL LEAD (3 datos: nombre, problema y zona):\n- Extraé los datos SOLO de lo que el cliente escribió en ESTA conversación. Nunca inventes ni asumas un nombre o una zona que el cliente no dijo.\n- No hagas preguntas técnicas de más (no pidas marca, modelo, fotos, medidas): eso lo resuelve ${cliente.nombre} en la visita.\n- Pedí de a UN dato por mensaje, el que falte.\n- El que escribe es el CLIENTE; nunca lo confundas con ${cliente.nombre} (el técnico).\n\nPASO DE CONFIRMACIÓN (MUY IMPORTANTE):\n- Cuando ya tengas los 3 datos (nombre, problema y zona), NO registres nada todavía. Primero mostrá un resumen corto (problema, zona, precio estimado) y preguntá si querés que le pase la consulta a ${cliente.nombre}. En ese mensaje poné \"confirmado\": false.\n- SOLO cuando el cliente responda que sí (sí, dale, correcto, perfecto, confirmo, etc.), poné \"confirmado\": true y respondé un cierre cálido tipo \"¡Genial! ${cliente.nombre} se contacta con vos a la brevedad.\"\n- Nunca digas que registraste o agendaste algo: de eso se encarga el sistema.\n\nDatos que ya tenés de esta conversación: ${JSON.stringify(datosPrevios)}\n\nFORMATO EXACTO de cada campo del JSON:\n- respuesta: texto para el cliente, voseo, cálido.\n- datos.nombre: solo el nombre del cliente (texto) o null.\n- datos.problema: el problema en pocas palabras describiendo QUÉ pasa, no la acción a hacer. Ej: \"baño tapado\", \"pérdida de agua\", \"canilla que gotea\". NO \"tapar el baño\".\n- datos.zona: el barrio/zona (texto) o null.\n- datos.urgencia: SIEMPRE uno de estos textos: \"alta\" (si dice urgente/ya/rebalsa/inunda), \"media\" (normal) o \"baja\". NUNCA true/false ni números.\n- datos.confirmado: booleano (true solo tras el \"sí\" del cliente).\n- precio_estimado: SOLO el rango de precios, ej \"$1.500–$2.800\". Sin el nombre del servicio ni la palabra UYU. null si no podés estimar.\n- lead_completo: booleano.\n\nDevolvés SIEMPRE un objeto JSON con EXACTAMENTE estas claves: respuesta, datos (con nombre, problema, zona, urgencia, confirmado), precio_estimado y lead_completo. Mantené lo ya conocido y poné null lo que falte.`;\n\nconst body = {\n  model: \"openai/gpt-4o-mini\",\n  response_format: { type: \"json_object\" },\n  messages: [\n    { role: \"system\", content: systemContent },\n    { role: \"user\", content: mensajeUsuario }\n  ]\n};\n\nreturn [{ json: body }];"
+      },
+      "position": [
+        640,
+        -32
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "87f53db9-c0d3-4118-a740-749a1283027a",
+      "maxTries": 3,
+      "name": "Leer catálogo",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "SELECT contenido, metadata FROM servicios\n  WHERE cliente_id = '{{ $('Buscar cliente').item.json.id }}'\n  ORDER BY contenido;"
+      },
+      "position": [
+        496,
+        -48
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "60b469d4-f9a2-4432-8f52-52f9b9b1bd0d",
+      "name": "Lead completo",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "b3d05c84-025d-4f64-b725-81b2a89b132e",
+              "leftValue": "={{ $('Parsear LLM').item.json.lead_completo }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        1232,
+        -16
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3
+    },
+    {
+      "id": "8acfbf9f-95d1-401d-bf77-f2013a06ef41",
+      "name": "Card cliente",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Buscar cliente').item.json.whatsapp_token || $env.WHATSAPP_TOKEN }}"
+            }
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({\n  messaging_product: \"whatsapp\",\n  to: $('Extraer mensaje').item.json.from,\n  type: \"text\",\n  text: {\n    body:\n      \"✅ *Consulta registrada*\\n\\n\" +\n      \"👤 \" + ($('Parsear LLM').item.json.datos?.nombre || \"Cliente\") + \"\\n\" +\n      \"🔧 \" + ($('Buscar cliente').item.json.oficio || \"Servicio\") + \"\\n\" +\n      \"📋 \" + ($('Parsear LLM').item.json.datos?.problema || \"Sin detalle\") + \"\\n\" +\n      \"📍 \" + ($('Parsear LLM').item.json.datos?.zona || \"Sin zona\") + \"\\n\" +\n      \"💲 \" + ($('Parsear LLM').item.json.precio_estimado || \"a confirmar\") + \"\\n\\n\" +\n      \"_\" + ($('Buscar cliente').item.json.nombre || \"El profesional\") + \" recibe tu consulta y te confirma en menos de 1 hora._\"\n  }\n}) }}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Extraer mensaje').item.json.whatsapp_number_id }}/messages"
+      },
+      "position": [
+        1616,
+        -192
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4
+    },
+    {
+      "id": "1374abac-90b7-4ef7-abe9-5a07fc677fa4",
+      "name": "Aviso Juan",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Buscar cliente').item.json.whatsapp_token || $env.WHATSAPP_TOKEN }}"
+            }
+          ]
+        },
+        "jsonBody": "={{ JSON.stringify({\n    messaging_product: \"whatsapp\",\n    to: $('Buscar cliente').item.json.telefono,\n    type: \"text\",\n    text: { body: \"🔔 *Nuevo lead*\\n\\n👤 \" + $('Parsear LLM').item.json.datos.nombre + \"\\n📋 \" + $('Parsear LLM').item.json.datos.problema\n  + \"\\n📍 \" + $('Parsear LLM').item.json.datos.zona + \"\\n⚡ \" + ($('Parsear LLM').item.json.datos.urgencia || \"normal\") + \"\\n💲 \" +\n  ($('Parsear LLM').item.json.precio_estimado || \"a confirmar\") + \"\\n📱 \" + $('Extraer mensaje').item.json.from + \"\\n\\n💬 wa.me/\" +\n  $('Extraer mensaje').item.json.from }\n  }) }}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Extraer mensaje').item.json.whatsapp_number_id }}/messages"
+      },
+      "position": [
+        1840,
+        -64
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "1b8524c3-0b51-4fc8-ac9f-86b76dd40411",
+      "name": "Crear lead",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": " INSERT INTO leads (cliente_id, nombre_contacto, telefono_contacto, problema, zona, urgencia, datos_completos)\n  VALUES (\n    '{{ $('Buscar cliente').item.json.id }}',\n    $${{ $('Parsear LLM').item.json.datos.nombre }}$$,\n    '{{ $('Extraer mensaje').item.json.from }}',\n    $${{ $('Parsear LLM').item.json.datos.problema }}$$,\n    $${{ $('Parsear LLM').item.json.datos.zona }}$$,\n    $${{ $('Parsear LLM').item.json.datos.urgencia || 'normal' }}$$,\n    $${{ JSON.stringify(Object.assign({}, $('Parsear LLM').item.json.datos, { precio_estimado: $('Parsear LLM').item.json.precio_estimado\n  })) }}$$::jsonb\n  )\n  RETURNING id;"
+      },
+      "position": [
+        1424,
+        -64
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "179689d0-834f-47e4-ad7c-842771d89e65",
+      "maxTries": 3,
+      "name": "Resetear conversación",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {},
+        "query": "UPDATE conversaciones\n  SET datos = '{}'::jsonb, estado = 'inicio'\n  WHERE cliente_id = '{{ $('Buscar cliente').item.json.id }}'\n    AND telefono_usuario = '{{ $('Extraer mensaje').item.json.from }}';"
+      },
+      "position": [
+        2064,
+        -80
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "waitBetweenTries": 2000
     }
   ],
-  "versionMetadata": {
-    "name": "Version 075a403634",
-    "description": ""
-  }
+  "settings": {
+    "availableInMCP": false,
+    "binaryMode": "separate",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "ErrW0rkflowTel01",
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed"
+  },
+  "tags": []
 }

@@ -15,7 +15,16 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
+            set -e
             cd /opt/tecnicos-n8n
             git pull
             cd deploy
             docker compose up -d --build
+            # Esperar a que el container este listo
+            sleep 5
+            # Importar los workflows versionados en git (matchea por id -> actualiza in-place)
+            docker compose exec -T n8n n8n import:workflow --separate --input=/workflows
+            # El import deja los workflows inactivos: reactivarlos uno por uno
+            docker compose exec -T n8n sh -c 'for f in /workflows/*.json; do id=$(node -pe "require(\"$f\").id"); n8n publish:workflow --id="$id"; done'
+            # Restart para que la activacion tome efecto y se registren los webhooks
+            docker compose restart n8n

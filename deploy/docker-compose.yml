@@ -37,6 +37,8 @@ services:
       - "5678"
     volumes:
       - n8n_data:/home/node/.n8n
+      # Workflows versionados en git -> el deploy los importa desde aca (solo lectura)
+      - ../workflows:/workflows:ro
 
 volumes:
   n8n_data:

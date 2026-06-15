@@ -1,160 +1,13 @@
 {
-  "updatedAt": "2026-06-02T14:37:53.108Z",
-  "createdAt": "2026-06-02T00:18:13.289Z",
-  "id": "0E3Stp9QEAHWrHSg",
-  "name": "Onboarding webhook - alta tecnico",
-  "description": null,
   "active": true,
-  "isArchived": false,
-  "nodes": [
-    {
-      "parameters": {
-        "httpMethod": "POST",
-        "path": "alta-tecnico",
-        "responseMode": "responseNode",
-        "options": {}
-      },
-      "id": "fd70fe2a-df6c-4b62-b788-04fb6932e5d3",
-      "name": "Alta tecnico webhook",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        80,
-        16
-      ],
-      "webhookId": "5e7d63fe-c64e-4a8f-9918-0d24fc18b210"
-    },
-    {
-      "parameters": {
-        "jsCode": "const sys = \"Sos un asistente que ESTRUCTURA el catalogo de servicios de un tecnico a partir de lo que escribe en lenguaje natural. Devolves SOLO un objeto JSON con la clave servicios = array. Cada item: contenido (nombre del servicio), categoria (diagnostico/destapacion/reparacion/instalacion/urgencia/certificacion/otro), precio_min (numero), precio_max (numero, igual a min si es precio unico), requiere_matriculado (booleano: true para calefon a gas, tanques, bombas, saneamiento), nota (string corta o vacio). Si da un rango usa min y max; si da un solo precio min=max. NO inventes servicios. Interpreta montos informales.\";\nconst catalogo = String($json.body.catalogo_texto ?? \"\").slice(0, 4000); // cap costo LLM (#2)\nreturn [{ json: { model:'openai/gpt-4o-mini', response_format:{type:'json_object'}, messages:[{role:'system',content:sys},{role:'user',content:catalogo}] }}];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        304,
-        16
-      ],
-      "id": "798ce1c1-72b4-4768-bc29-8f8614206cad",
-      "name": "Armar body estructurador"
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "https://openrouter.ai/api/v1/chat/completions",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ $json }}",
-        "options": {
-          "timeout": 30000
-        }
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": [
-        528,
-        16
-      ],
-      "id": "7b5893ae-3f4b-4579-9838-7e51e9cb1376",
-      "name": "Estructurar catalogo",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "jsCode": "const f = $('Alta tecnico webhook').first().json.body;\nconst parsed = JSON.parse($('Estructurar catalogo').first().json.choices[0].message.content);\nconst servicios = parsed.servicios || [];\nconst cap = (s, n) => String(s ?? \"\").slice(0, n);\nconst wid = (f.whatsapp_number_id && String(f.whatsapp_number_id).trim()) ? f.whatsapp_number_id : ('PENDIENTE-' + Date.now());\n\n// Cap de longitudes (#2): topes a cada campo para que un payload abusivo no infle\n// la fila ni el costo. El catalogo_texto se capea antes del LLM en \"Armar body estructurador\".\nconst serviciosJson = servicios.slice(0, 60).map(s => ({\n  contenido: cap(s.contenido, 300),\n  metadata: {\n    categoria: cap(s.categoria, 50) || null,\n    precio_min: s.precio_min ?? null,\n    precio_max: s.precio_max ?? null,\n    requiere_matriculado: !!s.requiere_matriculado,\n    nota: cap(s.nota, 500)\n  }\n}));\n\n// SQL 100% parametrizado: el driver escapa los valores, no se concatena texto del usuario.\n// jsonb_to_recordset expande los servicios desde UN solo parametro jsonb ($9), asi\n// no hace falta armar un VALUES dinamico ni el caso especial \"0 servicios\"\n// (con [] el cross join da 0 filas y el cliente igual se inserta por el CTE).\nconst sql = \"WITH nuevo AS (\\n\"\n  + \"  INSERT INTO clientes (nombre,negocio,telefono,whatsapp_number_id,oficio,zona,horario,instrucciones_extra,activo)\\n\"\n  + \"  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING id\\n\"\n  + \")\\n\"\n  + \"INSERT INTO servicios (cliente_id,contenido,metadata)\\n\"\n  + \"SELECT nuevo.id, s.contenido, s.metadata\\n\"\n  + \"FROM nuevo, jsonb_to_recordset($9::jsonb) AS s(contenido text, metadata jsonb);\";\n\nconst params = [\n  cap(f.nombre, 200),\n  cap(f.negocio, 200),\n  cap(f.telefono, 50),\n  cap(wid, 100),\n  cap(f.oficio, 100),\n  cap(f.zona, 200),\n  cap(f.horario, 200),\n  cap(f.instrucciones_extra, 2000),\n  JSON.stringify(serviciosJson)\n];\n\nreturn [{ json: { sql, params, nombre: cap(f.nombre, 200), cantidad: serviciosJson.length } }];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        752,
-        16
-      ],
-      "id": "56606c9d-1792-4a85-93a2-593de892341e",
-      "name": "Armar SQL"
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "{{ $json.sql }}",
-        "options": {
-          "queryReplacement": "={{ $json.params }}"
-        }
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        960,
-        16
-      ],
-      "id": "6ce81fa4-3b0d-4557-afa6-ae265a833bb0",
-      "name": "Crear cliente y catalogo",
-      "alwaysOutputData": true,
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "postgres": {
-          "id": "m4DAdb0LFdO4YxDV",
-          "name": "Postgres-Neo-Database"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { \"mensaje\": 'Tecnico ' + $('Armar SQL').first().json.nombre + ' creado con ' + $('Armar SQL').first().json.cantidad + ' servicios.' } }}",
-        "options": {}
-      },
-      "id": "c244ede4-cff7-4bb6-8fb5-45965780d985",
-      "name": "Responder",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1,
-      "position": [
-        1184,
-        16
-      ]
-    }
-  ],
   "connections": {
     "Alta tecnico webhook": {
       "main": [
         [
           {
+            "index": 0,
             "node": "Armar body estructurador",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Armar body estructurador": {
-      "main": [
-        [
-          {
-            "node": "Estructurar catalogo",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Estructurar catalogo": {
-      "main": [
-        [
-          {
-            "node": "Armar SQL",
-            "type": "main",
-            "index": 0
+            "type": "main"
           }
         ]
       ]
@@ -163,9 +16,20 @@
       "main": [
         [
           {
+            "index": 0,
             "node": "Crear cliente y catalogo",
-            "type": "main",
-            "index": 0
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Armar body estructurador": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Estructurar catalogo",
+            "type": "main"
           }
         ]
       ]
@@ -174,47 +38,154 @@
       "main": [
         [
           {
+            "index": 0,
             "node": "Responder",
-            "type": "main",
-            "index": 0
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Estructurar catalogo": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Armar SQL",
+            "type": "main"
           }
         ]
       ]
     }
   },
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
-  },
-  "staticData": null,
-  "meta": null,
-  "pinData": {},
-  "versionId": "db5e65b5-a54b-47be-b5f7-a723439b9025",
-  "activeVersionId": "1e0bc67b-f8fc-497a-8f64-2b7f74251b6d",
-  "versionCounter": 2,
-  "triggerCount": 1,
-  "tags": [],
-  "shared": [
+  "description": null,
+  "id": "0E3Stp9QEAHWrHSg",
+  "name": "Onboarding webhook - alta tecnico",
+  "nodes": [
     {
-      "updatedAt": "2026-06-02T00:18:13.291Z",
-      "createdAt": "2026-06-02T00:18:13.291Z",
-      "role": "workflow:owner",
-      "workflowId": "0E3Stp9QEAHWrHSg",
-      "projectId": "pnWCtG5PiLr781zO",
-      "project": {
-        "updatedAt": "2026-06-01T21:24:15.347Z",
-        "createdAt": "2026-06-01T20:34:47.377Z",
-        "id": "pnWCtG5PiLr781zO",
-        "name": "MANUEL ALEJANDRO CABRIALES TOLEDO <mact200590@gmail.com>",
-        "type": "personal",
-        "icon": null,
-        "description": null,
-        "creatorId": "1257a235-9361-4147-8ffb-910e44be4df7"
-      }
+      "id": "fd70fe2a-df6c-4b62-b788-04fb6932e5d3",
+      "name": "Alta tecnico webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "alta-tecnico",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        80,
+        16
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "5e7d63fe-c64e-4a8f-9918-0d24fc18b210"
+    },
+    {
+      "id": "798ce1c1-72b4-4768-bc29-8f8614206cad",
+      "name": "Armar body estructurador",
+      "parameters": {
+        "jsCode": "const sys = \"Sos un asistente que ESTRUCTURA el catalogo de servicios de un tecnico a partir de lo que escribe en lenguaje natural. Devolves SOLO un objeto JSON con la clave servicios = array. Cada item: contenido (nombre del servicio), categoria (diagnostico/destapacion/reparacion/instalacion/urgencia/certificacion/otro), precio_min (numero), precio_max (numero, igual a min si es precio unico), requiere_matriculado (booleano: true para calefon a gas, tanques, bombas, saneamiento), nota (string corta o vacio). Si da un rango usa min y max; si da un solo precio min=max. NO inventes servicios. Interpreta montos informales.\";\nconst catalogo = String($json.body.catalogo_texto ?? \"\").slice(0, 4000); // cap costo LLM (#2)\nreturn [{ json: { model:'openai/gpt-4o-mini', response_format:{type:'json_object'}, messages:[{role:'system',content:sys},{role:'user',content:catalogo}] }}];"
+      },
+      "position": [
+        304,
+        16
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "7b5893ae-3f4b-4579-9838-7e51e9cb1376",
+      "maxTries": 3,
+      "name": "Estructurar catalogo",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            }
+          ]
+        },
+        "jsonBody": "={{ $json }}",
+        "method": "POST",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "https://openrouter.ai/api/v1/chat/completions"
+      },
+      "position": [
+        528,
+        16
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "56606c9d-1792-4a85-93a2-593de892341e",
+      "name": "Armar SQL",
+      "parameters": {
+        "jsCode": "const f = $('Alta tecnico webhook').first().json.body;\nconst parsed = JSON.parse($('Estructurar catalogo').first().json.choices[0].message.content);\nconst servicios = parsed.servicios || [];\nconst cap = (s, n) => String(s ?? \"\").slice(0, n);\nconst wid = (f.whatsapp_number_id && String(f.whatsapp_number_id).trim()) ? f.whatsapp_number_id : ('PENDIENTE-' + Date.now());\n\n// Cap de longitudes (#2): topes a cada campo para que un payload abusivo no infle\n// la fila ni el costo. El catalogo_texto se capea antes del LLM en \"Armar body estructurador\".\nconst serviciosJson = servicios.slice(0, 60).map(s => ({\n  contenido: cap(s.contenido, 300),\n  metadata: {\n    categoria: cap(s.categoria, 50) || null,\n    precio_min: s.precio_min ?? null,\n    precio_max: s.precio_max ?? null,\n    requiere_matriculado: !!s.requiere_matriculado,\n    nota: cap(s.nota, 500)\n  }\n}));\n\n// SQL 100% parametrizado: el driver escapa los valores, no se concatena texto del usuario.\n// jsonb_to_recordset expande los servicios desde UN solo parametro jsonb ($9), asi\n// no hace falta armar un VALUES dinamico ni el caso especial \"0 servicios\"\n// (con [] el cross join da 0 filas y el cliente igual se inserta por el CTE).\nconst sql = \"WITH nuevo AS (\\n\"\n  + \"  INSERT INTO clientes (nombre,negocio,telefono,whatsapp_number_id,oficio,zona,horario,instrucciones_extra,activo)\\n\"\n  + \"  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true) RETURNING id\\n\"\n  + \")\\n\"\n  + \"INSERT INTO servicios (cliente_id,contenido,metadata)\\n\"\n  + \"SELECT nuevo.id, s.contenido, s.metadata\\n\"\n  + \"FROM nuevo, jsonb_to_recordset($9::jsonb) AS s(contenido text, metadata jsonb);\";\n\nconst params = [\n  cap(f.nombre, 200),\n  cap(f.negocio, 200),\n  cap(f.telefono, 50),\n  cap(wid, 100),\n  cap(f.oficio, 100),\n  cap(f.zona, 200),\n  cap(f.horario, 200),\n  cap(f.instrucciones_extra, 2000),\n  JSON.stringify(serviciosJson)\n];\n\nreturn [{ json: { sql, params, nombre: cap(f.nombre, 200), cantidad: serviciosJson.length } }];"
+      },
+      "position": [
+        752,
+        16
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "6ce81fa4-3b0d-4557-afa6-ae265a833bb0",
+      "maxTries": 3,
+      "name": "Crear cliente y catalogo",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ $json.params }}"
+        },
+        "query": "{{ $json.sql }}"
+      },
+      "position": [
+        960,
+        16
+      ],
+      "retryOnFail": true,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c244ede4-cff7-4bb6-8fb5-45965780d985",
+      "name": "Responder",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ { \"mensaje\": 'Tecnico ' + $('Armar SQL').first().json.nombre + ' creado con ' + $('Armar SQL').first().json.cantidad + ' servicios.' } }}"
+      },
+      "position": [
+        1184,
+        16
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1
     }
   ],
-  "versionMetadata": {
-    "name": null,
-    "description": null
-  }
+  "settings": {
+    "availableInMCP": false,
+    "binaryMode": "separate",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "ErrW0rkflowTel01",
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed"
+  },
+  "tags": []
 }
