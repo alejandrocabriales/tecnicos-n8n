@@ -69,6 +69,21 @@
       ],
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2
+    },
+    {
+      "id": "deploytest-0615-0000-0000-000000000001",
+      "name": "Deploy test",
+      "parameters": {
+        "content": "✅ Deploy GitOps test — 2026-06-15",
+        "height": 100,
+        "width": 260
+      },
+      "position": [
+        0,
+        -160
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
     }
   ],
   "settings": {
