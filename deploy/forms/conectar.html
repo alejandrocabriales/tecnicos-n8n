@@ -111,6 +111,8 @@
     // Endpoint backend que canjea el code y da de alta al técnico (Fase C, n8n)
     const BACKEND_URL = "https://n8n.tecnicosia.com/webhook/conectar";
     const DEBUG = new URLSearchParams(location.search).has("debug");
+    // Token de invitacion que viene del Alta (/conectar?t=...). Vincula a este tecnico.
+    const T = new URLSearchParams(location.search).get("t");
   </script>
 
   <!-- ===== SDK de Facebook ===== -->
@@ -167,6 +169,10 @@
     });
 
     function launchSignup() {
+      if (!T) {
+        showMsg("Te falta el link de invitación. Abrí el enlace que te dimos al terminar el alta.", "err");
+        return;
+      }
       FB.login(function (response) {
         if (response.authResponse && response.authResponse.code) {
           const code = response.authResponse.code;
@@ -194,6 +200,7 @@
         code,
         phone_number_id: session && session.phone_number_id,
         waba_id: session && session.waba_id,
+        t: T,
       };
       try {
         const res = await fetch(BACKEND_URL, {

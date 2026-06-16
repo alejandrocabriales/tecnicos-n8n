@@ -22,6 +22,7 @@ for f in "$TMP"/*.json; do
     dYhk1bGHFcMMY13Y) name=whatsapp-template ;;
     0E3Stp9QEAHWrHSg) name=onboarding-alta-webhook ;;
     ErrW0rkflowTel01) name=error-workflow-telegram ;;
+    ConectarFaseC001) name=conectar ;;
     *) name="$(jq -r '.name' "$f" | tr '[:upper:]' '[:lower:]' | tr ' ' '-' | tr -cd 'a-z0-9-')" ;;
   esac
   jq -S "$DEL" "$f" > "$OUT/$name.json"

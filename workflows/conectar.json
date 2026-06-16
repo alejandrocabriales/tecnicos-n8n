@@ -1,0 +1,327 @@
+{
+  "active": true,
+  "connections": {
+    "Buscar invitacion": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Invitacion valida?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Conectar con Meta": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Conexion ok?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Conectar webhook": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Buscar invitacion",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Conexion ok?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Guardar conexion",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Marcar error",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Guardar conexion": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Responder ok",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Invitacion valida?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Conectar con Meta",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Responder invalido",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Marcar error": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Responder error",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "description": null,
+  "id": "ConectarFaseC001",
+  "name": "Conectar WhatsApp (Fase C - Embedded Signup)",
+  "nodes": [
+    {
+      "id": "n-webhook",
+      "name": "Conectar webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "conectar",
+        "responseMode": "responseNode"
+      },
+      "position": [
+        80,
+        300
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "conectar-fase-c-webhook"
+    },
+    {
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "n-buscar",
+      "name": "Buscar invitacion",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.body.t] }}"
+        },
+        "query": "SELECT id FROM clientes WHERE connect_token = $1 AND connect_token_expira > now() AND estado_conexion <> 'conectado' LIMIT 1"
+      },
+      "position": [
+        300,
+        300
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6
+    },
+    {
+      "id": "n-ifvalida",
+      "name": "Invitacion valida?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "v1",
+              "leftValue": "={{ $json.id ? 'si' : '' }}",
+              "operator": {
+                "operation": "notEmpty",
+                "singleValue": true,
+                "type": "string"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        520,
+        300
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "n-meta",
+      "name": "Conectar con Meta",
+      "parameters": {
+        "jsCode": "// Paso C: canjea el code, suscribe la app al WABA y registra el numero.\n// En AMBIENTE != produccion devuelve datos mock (no pega a Meta) -> test local.\nconst inv = $('Buscar invitacion').first().json;\nconst body = $('Conectar webhook').first().json.body || {};\nconst code = body.code;\nconst phone_number_id = body.phone_number_id;\nconst waba_id = body.waba_id;\nconst GV = 'v23.0';\nconst base = 'https://graph.facebook.com/' + GV;\nconst pin = String(Math.floor(100000 + Math.random() * 900000)); // PIN 6 digitos\n\nif (String($env.AMBIENTE || '').toLowerCase() !== 'produccion') {\n  return [{ json: { ok: true, mock: true, access_token: 'MOCK-TOKEN-' + inv.id, pin, phone_number_id, waba_id } }];\n}\n\ntry {\n  // 1. code -> token con permiso sobre el WABA del tecnico\n  const u = new URL(base + '/oauth/access_token');\n  u.searchParams.set('client_id', $env.APP_ID);\n  u.searchParams.set('client_secret', $env.META_APP_SECRET);\n  u.searchParams.set('code', code);\n  const r1 = await fetch(u, { method: 'GET' });\n  const j1 = await r1.json();\n  if (!r1.ok || !j1.access_token) throw new Error('canje code: ' + JSON.stringify(j1));\n  const token = j1.access_token;\n\n  // 2. suscribir nuestra app al WABA para recibir sus mensajes\n  const r2 = await fetch(base + '/' + waba_id + '/subscribed_apps', {\n    method: 'POST', headers: { Authorization: 'Bearer ' + token } });\n  const j2 = await r2.json();\n  if (!r2.ok || !j2.success) throw new Error('subscribe: ' + JSON.stringify(j2));\n\n  // 3. registrar el numero con el PIN generado\n  const r3 = await fetch(base + '/' + phone_number_id + '/register', {\n    method: 'POST',\n    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },\n    body: JSON.stringify({ messaging_product: 'whatsapp', pin }) });\n  const j3 = await r3.json();\n  if (!r3.ok || !j3.success) throw new Error('register: ' + JSON.stringify(j3));\n\n  return [{ json: { ok: true, access_token: token, pin, phone_number_id, waba_id } }];\n} catch (e) {\n  return [{ json: { ok: false, error: String(e.message || e), phone_number_id, waba_id } }];\n}"
+      },
+      "position": [
+        740,
+        200
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "n-ifok",
+      "name": "Conexion ok?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "o1",
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "position": [
+        960,
+        200
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "n-guardar",
+      "name": "Guardar conexion",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$json.phone_number_id, $json.waba_id, $json.access_token, $json.pin, $('Buscar invitacion').first().json.id] }}"
+        },
+        "query": "UPDATE clientes SET whatsapp_number_id = $1, waba_id = $2, whatsapp_token = $3, whatsapp_pin = $4, estado_conexion = 'conectado', connect_token = NULL WHERE id = $5"
+      },
+      "position": [
+        1180,
+        120
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6
+    },
+    {
+      "id": "n-respok",
+      "name": "Responder ok",
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}"
+      },
+      "position": [
+        1400,
+        120
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "postgres": {
+          "id": "m4DAdb0LFdO4YxDV",
+          "name": "Postgres-Neo-Database"
+        }
+      },
+      "id": "n-marcarerror",
+      "name": "Marcar error",
+      "parameters": {
+        "operation": "executeQuery",
+        "options": {
+          "queryReplacement": "={{ [$('Buscar invitacion').first().json.id] }}"
+        },
+        "query": "UPDATE clientes SET estado_conexion = 'error' WHERE id = $1"
+      },
+      "position": [
+        1180,
+        320
+      ],
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6
+    },
+    {
+      "id": "n-resperror",
+      "name": "Responder error",
+      "parameters": {
+        "options": {
+          "responseCode": 400
+        },
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $('Conectar con Meta').first().json.error } }}"
+      },
+      "position": [
+        1400,
+        320
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1
+    },
+    {
+      "id": "n-respinvalido",
+      "name": "Responder invalido",
+      "parameters": {
+        "options": {
+          "responseCode": 400
+        },
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: 'token de conexion invalido o vencido' } }}"
+      },
+      "position": [
+        740,
+        440
+      ],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1
+    }
+  ],
+  "settings": {
+    "availableInMCP": false,
+    "binaryMode": "separate",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "ErrW0rkflowTel01",
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed"
+  },
+  "tags": []
+}

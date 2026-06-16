@@ -172,8 +172,9 @@
         <div class="thanks" id="thanks">
           <div class="check">✓</div>
           <h2>¡Gracias<span id="thanksName"></span>!</h2>
-          <p>Recibimos los datos del técnico. Nos vamos a estar contactando para activar el asistente. 🙌</p>
-          <p>Ya podés cerrar esta página.</p>
+          <p>Ficha creada. <b>Último paso:</b> conectá tu WhatsApp y el asistente queda activo.</p>
+          <a id="connectLink" class="btn btn-primary" style="display:none;margin:10px auto 0" href="#">🟢 Conectá tu WhatsApp →</a>
+          <p class="hint" style="margin-top:14px">Podés hacerlo ahora o más tarde con este mismo link.</p>
         </div>
       </div>
     </div>
@@ -231,10 +232,16 @@
         body: JSON.stringify(data),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
-      await r.json().catch(() => ({}));
+      const resp = await r.json().catch(() => ({}));
       // ocultar el formulario y mostrar el agradecimiento
       form.style.display = "none";
       document.getElementById("thanksName").textContent = data.nombre ? (", " + data.nombre) : "";
+      // armar el botón "Conectá tu WhatsApp" con el token que devolvió el backend
+      if (resp.connect_token) {
+        const link = document.getElementById("connectLink");
+        link.href = "/conectar?t=" + encodeURIComponent(resp.connect_token);
+        link.style.display = "inline-flex";
+      }
       document.getElementById("thanks").style.display = "block";
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {

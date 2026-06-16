@@ -34,6 +34,17 @@ Una entrada del catálogo de un Cliente (qué hace + precio). Se **inyecta como 
 en el prompt del Asistente; no se vectoriza (sin RAG vectorial, ADR 0002).
 Tabla `servicios` (columna `embedding` queda NULL).
 
+### Alta
+La creación de la ficha de un Cliente (técnico): datos + catálogo de servicios.
+Ocurre en `/alta`. Deja la ficha **sin número de WhatsApp** (placeholder
+`PENDIENTE-…`). No conecta nada todavía — solo registra al técnico.
+
+### Conexión
+El paso donde el Cliente (técnico) **vincula su número de WhatsApp** vía Embedded
+Signup (popup de Meta), en `/conectar`. **Completa** una ficha que ya existe por el
+Alta: le escribe `phone_number_id`, `waba_id` y `whatsapp_token`. No crea técnicos.
+Sinónimo a evitar: "alta de WhatsApp" (se confunde con el Alta).
+
 ## Decisiones de lenguaje fijadas
 
 - **Base de datos = Neon** (PostgreSQL + pgvector). Las menciones a "Supabase" en

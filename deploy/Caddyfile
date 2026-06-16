@@ -54,6 +54,18 @@ n8n.tecnicosia.com {
         reverse_proxy n8n:5678
     }
 
+    # /conectar dispara canje OAuth + registro en Meta: throttle por IP.
+    handle /webhook/conectar {
+        rate_limit {
+            zone conectar {
+                key {remote_host}
+                events 10
+                window 1m
+            }
+        }
+        reverse_proxy n8n:5678
+    }
+
     handle {
         reverse_proxy n8n:5678
     }
